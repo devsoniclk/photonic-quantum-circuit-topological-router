@@ -1,0 +1,67 @@
+"""Tests for Click/Rich CLI commands."""
+
+from click.testing import CliRunner
+
+from photonic_quantum_router.cli import cli
+
+
+def test_cli_version():
+    runner = CliRunner()
+    result = runner.invoke(cli, ["--version"])
+    assert result.exit_code == 0
+    assert "0.1.0" in result.output
+
+
+def test_cli_decompose_clements():
+    runner = CliRunner()
+    result = runner.invoke(
+        cli,
+        ["decompose", "--matrix", "hadamard", "--modes", "2", "--mesh", "clements", "--ascii-draw"],
+    )
+    assert result.exit_code == 0
+    assert "Modes (N)" in result.output
+    assert "Clements" in result.output
+    assert "Rectangular" in result.output
+
+
+def test_cli_decompose_reck():
+    runner = CliRunner()
+    result = runner.invoke(cli, ["decompose", "--matrix", "dft", "--modes", "3", "--mesh", "reck"])
+    assert result.exit_code == 0
+    assert "Reck" in result.output
+    assert "Triangular" in result.output
+
+
+def test_cli_simulate_fock():
+    runner = CliRunner()
+    result = runner.invoke(
+        cli, ["simulate-fock", "--matrix", "hadamard", "--modes", "2", "--input-photons", "1,1"]
+    )
+    assert result.exit_code == 0
+    assert "Output Fock State Distribution" in result.output
+
+
+def test_cli_route():
+    runner = CliRunner()
+    result = runner.invoke(
+        cli, ["route", "--qubits", "1", "--width", "15", "--height", "8", "--defects", "5,1"]
+    )
+    assert result.exit_code == 0
+    assert "Topological Routing Summary" in result.output
+    assert "Route Success" in result.output
+
+
+def test_cli_hom_dip():
+    runner = CliRunner()
+    result = runner.invoke(cli, ["hom-dip", "--points", "10"])
+    assert result.exit_code == 0
+    assert "Hong-Ou-Mandel Visibility" in result.output
+
+
+def test_cli_analyze_loss():
+    runner = CliRunner()
+    result = runner.invoke(
+        cli, ["analyze-loss", "--matrix", "hadamard", "--modes", "2", "--samples", "15"]
+    )
+    assert result.exit_code == 0
+    assert "Hardware Tolerance Analysis" in result.output

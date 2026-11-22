@@ -1,0 +1,30 @@
+"""Tests for hardware loss analysis and Monte Carlo tolerance calculations."""
+
+import numpy as np
+
+from photonic_quantum_router.clements import clements_decompose
+from photonic_quantum_router.loss_analyzer import CircuitLossAnalyzer
+from photonic_quantum_router.models import LossModel
+
+
+def test_loss_calculation():
+    u = np.eye(4, dtype=complex)
+    decomp = clements_decompose(u)
+
+    model = LossModel(mzi_insertion_loss_db=0.3, propagation_loss_db_per_cm=2.0)
+    analyzer = CircuitLossAnalyzer(loss_model=model)
+    loss = analyzer.calculate_mesh_insertion_loss_db(decomp)
+    assert loss > 0.0
+
+
+def test_tolerance_monte_carlo():
+    # 2x2 Hadamard
+    h = (1.0 / np.sqrt(2.0)) * np.array([[1.0, 1.0], [1.0, -1.0]], dtype=complex)
+    model = LossModel(phase_jitter_std_rad=0.02, splitting_ratio_error_std=0.01)
+    analyzer = CircuitLossAnalyzer(loss_model=model)
+
+    res = analyzer.analyze_tolerance_and_fidelity(h, num_mc_samples=30)
+    assert res.num_samples == 30
+    assert 0.95 <= res.mean_fidelity <= 1.0
+    assert 0.0 <= res.std_fidelity <= 0.05
+    assert res.mean_hom_visibility > 0.8

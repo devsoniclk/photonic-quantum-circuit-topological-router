@@ -1,0 +1,222 @@
+"""FastMCP JSON-RPC stdio tool execution server."""
+
+import json
+import sys
+from typing import Any
+
+import numpy as np
+
+from photonic_quantum_router.clements import clements_decompose
+from photonic_quantum_router.export import (
+    export_photonic_json,
+    export_pic_netlist,
+    render_ascii_mesh,
+)
+from photonic_quantum_router.fock_simulator import (
+    FockStateSimulator,
+    simulate_hom_dip,
+)
+from photonic_quantum_router.loss_analyzer import CircuitLossAnalyzer
+from photonic_quantum_router.models import (
+    CircuitMeshType,
+    DualRailQubit,
+    LossModel,
+)
+from photonic_quantum_router.reck import reck_decompose
+from photonic_quantum_router.topological_router import TopologicalWaveguideRouter
+
+
+def _parse_unitary(u_raw: Any, n_modes: int = 4) -> np.ndarray:
+    """Helper to parse or generate a unitary matrix from tool arguments."""
+    if isinstance(u_raw, str):
+        if u_raw.lower() == "hadamard" or u_raw.lower() == "h":
+            # 2x2 Hadamard or 2^k tensor product
+            h2 = (1.0 / np.sqrt(2.0)) * np.array([[1.0, 1.0], [1.0, -1.0]], dtype=complex)
+            if n_modes == 2:
+                return h2
+            mat = np.eye(n_modes, dtype=complex)
+            mat[:2, :2] = h2
+            return mat
+        elif u_raw.lower() == "dft" or u_raw.lower() == "fourier":
+            # Discrete Fourier Transform matrix (multi-mode beam splitter)
+            j = np.arange(n_modes)
+            k = j.reshape((n_modes, 1))
+            m = np.exp(-2j * np.pi * j * k / n_modes)
+            return (1.0 / np.sqrt(n_modes)) * m
+        elif u_raw.lower() == "random" or u_raw.lower() == "haar":
+            # Haar-random unitary via QR
+            h = np.random.randn(n_modes, n_modes) + 1j * np.random.randn(n_modes, n_modes)
+            q, r = np.linalg.qr(h)
+            d = np.diagonal(r)
+            ph = d / np.abs(d)
+            return q * ph
+
+    # Otherwise assume nested list of numbers
+    arr = np.array(u_raw, dtype=np.complex128)
+    return arr
+
+
+class PhotonicRouterMCPServer:
+    """FastMCP stdio server exposing optical circuit compilation, routing, and simulation tools."""
+
+    def __init__(self):
+        self.loss_analyzer = CircuitLossAnalyzer()
+
+    def decompose_unitary(
+        self,
+        unitary: Any,
+        mesh_type: str = "clements_rectangular",
+        n_modes: int = 4,
+    ) -> dict[str, Any]:
+        """Compile a unitary matrix into a physical Clements or Reck interferometer mesh."""
+        u_mat = _parse_unitary(unitary, n_modes=n_modes)
+
+        if mesh_type == CircuitMeshType.RECK_TRIANGULAR:
+            res = reck_decompose(u_mat)
+        else:
+            res = clements_decompose(u_mat)
+
+        return {
+            "mesh_type": mesh_type,
+            "num_modes": res.num_modes,
+            "num_mzis": res.num_mzis,
+            "optical_depth": res.optical_depth,
+            "reconstruction_error": round(res.reconstruction_error, 12),
+            "unitary_fidelity": round(res.unitary_fidelity, 8),
+            "terminal_phases_rad": [round(p, 4) for p in res.diagonal_phases],
+            "mzi_configurations": [mzi.model_dump() for mzi in res.mzis],
+        }
+
+    def simulate_fock_state(
+        self,
+        unitary: Any,
+        input_state: list[int],
+        n_modes: int = 4,
+    ) -> dict[str, Any]:
+        """Simulate multi-photon Fock state interference through a unitary optical circuit."""
+        u_mat = _parse_unitary(unitary, n_modes=n_modes)
+        sim = FockStateSimulator(u_mat)
+        res = sim.simulate(tuple(input_state))
+        return res.model_dump()
+
+    def route_dual_rail_waveguides(
+        self,
+        qubit_modes: list[list[int]],
+        defects: list[list[int]] | None = None,
+        grid_width: int = 25,
+        grid_height: int = 12,
+    ) -> dict[str, Any]:
+        """Topologically route dual-rail photonic paths through a 2D mesh avoiding defects."""
+        qubits = [
+            DualRailQubit(qubit_id=f"q{idx}", mode_0=modes[0], mode_1=modes[1])
+            for idx, modes in enumerate(qubit_modes)
+        ]
+        defect_tuples = {(d[0], d[1]) for d in (defects or [])}
+        router = TopologicalWaveguideRouter(
+            grid_width=grid_width,
+            grid_height=grid_height,
+            defects=defect_tuples,
+        )
+        res = router.route_dual_rail_qubits(qubits, start_x=0, goal_x=grid_width - 1)
+        return res.model_dump()
+
+    def simulate_hom_interference(self, phase_points: int = 30) -> dict[str, Any]:
+        """Simulate two-photon Hong-Ou-Mandel quantum interference dip."""
+        return simulate_hom_dip(phase_points=phase_points)
+
+    def analyze_circuit_loss(
+        self,
+        unitary: Any,
+        n_modes: int = 4,
+        mc_samples: int = 40,
+        mzi_loss_db: float = 0.25,
+        prop_loss_db_per_cm: float = 1.5,
+    ) -> dict[str, Any]:
+        """Analyze physical loss, thermal phase fluctuations, and quantum fidelity."""
+        u_mat = _parse_unitary(unitary, n_modes=n_modes)
+        model = LossModel(
+            mzi_insertion_loss_db=mzi_loss_db,
+            propagation_loss_db_per_cm=prop_loss_db_per_cm,
+        )
+        analyzer = CircuitLossAnalyzer(loss_model=model)
+        res = analyzer.analyze_tolerance_and_fidelity(u_mat, num_mc_samples=mc_samples)
+        return res.model_dump()
+
+    def export_circuit(
+        self,
+        unitary: Any,
+        n_modes: int = 4,
+        export_format: str = "json",
+    ) -> dict[str, Any]:
+        """Export compiled optical circuit to JSON, ASCII diagram, or PIC netlist."""
+        u_mat = _parse_unitary(unitary, n_modes=n_modes)
+        decomp = clements_decompose(u_mat)
+
+        if export_format == "ascii":
+            return {"ascii_diagram": render_ascii_mesh(decomp)}
+        elif export_format == "netlist":
+            return {"pic_netlist": export_pic_netlist(decomp)}
+        else:
+            return export_photonic_json(decomp)
+
+
+def run_stdio_server():
+    """Stdio JSON-RPC loop handling FastMCP tool calls."""
+    server = PhotonicRouterMCPServer()
+    for line in sys.stdin:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            req = json.loads(line)
+            req_id = req.get("id")
+            method = req.get("method")
+            params = req.get("params", {})
+
+            if method == "decompose_unitary":
+                res = server.decompose_unitary(
+                    params.get("unitary", "dft"),
+                    mesh_type=params.get("mesh_type", "clements_rectangular"),
+                    n_modes=params.get("n_modes", 4),
+                )
+            elif method == "simulate_fock_state":
+                res = server.simulate_fock_state(
+                    params.get("unitary", "hadamard"),
+                    input_state=params.get("input_state", [1, 1]),
+                    n_modes=params.get("n_modes", 2),
+                )
+            elif method == "route_dual_rail_waveguides":
+                res = server.route_dual_rail_waveguides(
+                    qubit_modes=params.get("qubit_modes", [[0, 1]]),
+                    defects=params.get("defects", []),
+                    grid_width=params.get("grid_width", 25),
+                    grid_height=params.get("grid_height", 12),
+                )
+            elif method == "simulate_hom_interference":
+                res = server.simulate_hom_interference(phase_points=params.get("phase_points", 30))
+            elif method == "analyze_circuit_loss":
+                res = server.analyze_circuit_loss(
+                    params.get("unitary", "dft"),
+                    n_modes=params.get("n_modes", 4),
+                    mc_samples=params.get("mc_samples", 30),
+                )
+            elif method == "export_circuit":
+                res = server.export_circuit(
+                    params.get("unitary", "dft"),
+                    n_modes=params.get("n_modes", 4),
+                    export_format=params.get("export_format", "json"),
+                )
+            else:
+                res = {"error": f"Unknown method {method}"}
+
+            out = json.dumps({"jsonrpc": "2.0", "id": req_id, "result": res})
+            sys.stdout.write(out + "\n")
+            sys.stdout.flush()
+        except Exception as e:  # noqa: BLE001
+            out = json.dumps({"jsonrpc": "2.0", "error": str(e)})
+            sys.stdout.write(out + "\n")
+            sys.stdout.flush()
+
+
+if __name__ == "__main__":
+    run_stdio_server()
