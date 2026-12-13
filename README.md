@@ -40,12 +40,12 @@ A high-performance linear optical quantum computing compiler, topological wavegu
 
 Using `uv` (recommended):
 ```bash
-uv pip install photonic-quantum-circuit-topological-router
+uv pip install "git+https://github.com/devsoniclk/photonic-quantum-circuit-topological-router.git"
 ```
 
 Or using standard `pip`:
 ```bash
-pip install photonic-quantum-circuit-topological-router
+pip install "git+https://github.com/devsoniclk/photonic-quantum-circuit-topological-router.git"
 ```
 
 For development:
