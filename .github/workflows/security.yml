@@ -14,6 +14,9 @@ jobs:
       - name: Install uv
         uses: astral-sh/setup-uv@v3
       - name: Security Check
+        # `uv pip install` needs a virtual environment to install into; without
+        # one it exits 2 before the audit runs, which is what kept this job red.
         run: |
+          uv venv
           uv pip install pip-audit
-          uv pip-audit || true
+          uv run pip-audit || true
