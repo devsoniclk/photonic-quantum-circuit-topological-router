@@ -176,3 +176,9 @@ This project is licensed under the MIT License — see the [LICENSE](LICENSE) fi
 
 **Author**: Lakshitha Dananjaya ([@devsoniclk](https://github.com/devsoniclk))
 **Co-Author**: OpenBot `<335604065+openbotgit[bot]@users.noreply.github.com>`
+
+## Tests
+
+```bash
+python3 -m pytest
+```
