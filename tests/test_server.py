@@ -284,3 +284,16 @@ def test_stdio_rejects_qubit_modes_that_are_not_integers(monkeypatch, capsys, mo
 
     assert replies[0]["error"]["code"] == -32602
     assert "Each qubit mode must be an integer" in replies[0]["error"]["message"]
+
+
+@pytest.mark.parametrize("unitary", ['[[1, 0], [0, "x"]]', "[[1, 0], [0]]", '{"a": 1}'])
+def test_stdio_says_when_a_unitary_is_not_a_matrix_of_numbers(monkeypatch, capsys, unitary):
+    replies = _run_stdio(
+        monkeypatch,
+        capsys,
+        '{"jsonrpc": "2.0", "id": 10, "method": "decompose_unitary",'
+        f' "params": {{"unitary": {unitary}}}}}',
+    )
+
+    assert replies[0]["error"]["code"] == -32602
+    assert "nested list of numbers" in replies[0]["error"]["message"]
