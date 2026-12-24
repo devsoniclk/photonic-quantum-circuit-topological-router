@@ -120,7 +120,7 @@ def clements_decompose(u: np.ndarray, atol: float = 1e-11) -> ClementsDecomposit
         )
         u_rec = t_mat @ u_rec
     u_rec = np.diag(np.exp(1j * np.array(diag_phases))) @ u_rec
-    rec_error = float(np.max(np.abs(u - u_rec)))
+    rec_error = float(np.linalg.norm(u - u_rec))
     trace_prod = np.trace(u.conj().T @ u_rec)
     fidelity = float(np.real((trace_prod * trace_prod.conjugate()) / (n_size**2)))
 

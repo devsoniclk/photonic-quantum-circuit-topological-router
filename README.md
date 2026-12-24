@@ -14,7 +14,7 @@ A high-performance linear optical quantum computing compiler, topological wavegu
 - **Universal Unitary Decomposition**:
   - **Clements Rectangular Mesh**: Decomposes $N \times N$ unitary matrices into $N(N-1)/2$ MZIs with optimal optical depth $N$, minimizing insertion loss.
   - **Reck Triangular Mesh**: Decomposes $N \times N$ unitary matrices into $N(N-1)/2$ MZIs with optical depth $2N-3$.
-  - Precision verified: machine-precision matrix reconstruction error ($\|U - U_{\text{rec}}\| < 10^{-10}$).
+  - Precision verified: machine-precision matrix reconstruction error ($\|U - U_{\text{rec}}\|_F < 10^{-10}$).
 - **Topological Waveguide Routing**:
   - 2D grid/lattice routing for dual-rail encoded photonic qubits.
   - Defect avoidance bypassing non-functional resonators, dead phase shifters, or cracked waveguides.

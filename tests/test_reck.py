@@ -88,3 +88,14 @@ def test_reck_mzi_list_rebuilds_the_unitary(n_modes: int):
 def test_reck_rebuilds_permutations_and_phases(u):
     res = reck_decompose(u)
     assert np.max(np.abs(_rebuild(res, u.shape[0]) - u)) < 1e-10
+
+
+def test_reck_reconstruction_error_is_the_frobenius_norm():
+    """The reported error is ||U - U_rec||_F over the rebuilt mesh, as documented."""
+    np.random.seed(7)
+    u = random_unitary(6)
+    res = reck_decompose(u)
+
+    assert res.reconstruction_error == pytest.approx(
+        np.linalg.norm(u - _rebuild(res, 6)), rel=1e-9, abs=0.0
+    )
