@@ -146,6 +146,9 @@ class PhotonicRouterMCPServer:
         for idx, modes in enumerate(_check_list(qubit_modes, "qubit_modes")):
             if not isinstance(modes, (list, tuple)) or len(modes) != 2:
                 raise ValueError(f"Each qubit needs a [mode_0, mode_1] pair, got {modes!r}")
+            for mode in modes:
+                if isinstance(mode, bool) or not isinstance(mode, int):
+                    raise TypeError(f"Each qubit mode must be an integer, got {modes!r}")
             qubits.append(DualRailQubit(qubit_id=f"q{idx}", mode_0=modes[0], mode_1=modes[1]))
         defect_list = [] if defects is None else _check_list(defects, "defects")
         defect_tuples = {_check_defect(d) for d in defect_list}

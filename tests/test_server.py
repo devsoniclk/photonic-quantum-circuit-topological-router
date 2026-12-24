@@ -270,3 +270,17 @@ def test_stdio_rejects_a_defect_that_is_an_object(monkeypatch, capsys):
 
     assert replies[0]["error"]["code"] == -32602
     assert "Each defect must be an (x, y) pair" in replies[0]["error"]["message"]
+
+
+@pytest.mark.parametrize("modes", ["[0.5, 1]", '["0", "1"]', "[true, 2]"])
+def test_stdio_rejects_qubit_modes_that_are_not_integers(monkeypatch, capsys, modes):
+    """true must not be read as mode 1, and a string must not be coerced to a mode."""
+    replies = _run_stdio(
+        monkeypatch,
+        capsys,
+        '{"jsonrpc": "2.0", "id": 9, "method": "route_dual_rail_waveguides",'
+        f' "params": {{"qubit_modes": [{modes}]}}}}',
+    )
+
+    assert replies[0]["error"]["code"] == -32602
+    assert "Each qubit mode must be an integer" in replies[0]["error"]["message"]
