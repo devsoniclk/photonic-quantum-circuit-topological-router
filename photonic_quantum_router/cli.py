@@ -116,7 +116,9 @@ def simulate_fock(matrix: str, modes: int, input_photons: str):
 
 
 @cli.command()
-@click.option("--qubits", "-q", default=2, type=int, help="Number of dual-rail qubits")
+@click.option(
+    "--qubits", "-q", default=2, type=click.IntRange(min=1), help="Number of dual-rail qubits"
+)
 @click.option("--width", default=25, type=int, help="Routing grid width")
 @click.option("--height", default=12, type=int, help="Routing grid height")
 @click.option(

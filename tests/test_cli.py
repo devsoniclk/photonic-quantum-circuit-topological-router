@@ -119,3 +119,11 @@ def test_cli_rejects_empty_sample_counts(args):
     result = CliRunner().invoke(cli, args)
     assert result.exit_code == 2
     assert "Invalid value" in result.output
+
+
+@pytest.mark.parametrize("qubits", ["-2", "0"])
+def test_cli_route_rejects_qubit_counts_below_one(qubits):
+    result = CliRunner().invoke(cli, ["route", "--qubits", qubits])
+    assert result.exit_code == 2
+    assert "--qubits" in result.output
+    assert "Route Success" not in result.output
