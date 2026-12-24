@@ -13,6 +13,20 @@ from photonic_quantum_router.models import (
 )
 
 
+def _check_defect(defect: object) -> tuple[int, int]:
+    """Return ``defect`` as an ``(x, y)`` tuple of ints.
+
+    Raises ``ValueError`` when it is not a pair and ``TypeError`` when a coordinate is
+    not an integer (``bool`` included), since such a defect would never match a node.
+    """
+    if not isinstance(defect, (tuple, list)) or len(defect) != 2:
+        raise ValueError(f"Each defect must be an (x, y) pair of integers, got {defect!r}")
+    for value in defect:
+        if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, np.integer)):
+            raise TypeError(f"Each defect must be an (x, y) pair of integers, got {defect!r}")
+    return int(defect[0]), int(defect[1])
+
+
 class TopologicalWaveguideRouter:
     """Topological router for dual-rail photonic quantum circuits on 2D planar PIC meshes."""
 
@@ -38,7 +52,7 @@ class TopologicalWaveguideRouter:
         self.width = grid_width
         self.height = grid_height
         self.pitch_um = pitch_um
-        self.defects = set(defects or set())
+        self.defects = {_check_defect(d) for d in (defects or set())}
         self.loss_model = loss_model or LossModel()
         self.photon_coherence_time_ps = photon_coherence_time_ps
         # Speed of light in vacuum (um/ps)
@@ -46,7 +60,7 @@ class TopologicalWaveguideRouter:
 
     def add_defect(self, x: int, y: int) -> None:
         """Mark a physical mesh location as defective or blocked."""
-        self.defects.add((x, y))
+        self.defects.add(_check_defect((x, y)))
 
     def _get_neighbors(
         self, current: tuple[int, int], occupied: set[tuple[int, int]]

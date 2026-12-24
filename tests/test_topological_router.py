@@ -151,3 +151,19 @@ def test_delay_padding_never_makes_a_rail_longer_than_the_longest():
     lengths = {p.path_id: p.total_length_um for p in res.paths}
     assert lengths == {"q0_rail_0": 200.0, "q0_rail_1": 180.0}
     assert res.max_delay_skew_ps == pytest.approx(20.0 * 2.45 / 299.792458, abs=1e-4)
+
+
+@pytest.mark.parametrize("defect", [(1.5, 0), (True, 0), (3, 0, 9), ("3", "0"), 7])
+def test_router_rejects_defects_that_are_not_integer_pairs(defect):
+    # Such a defect never matches a lattice node, so it would be silently ignored,
+    # or, for True, would block node (1, 0) as if it were the integer 1.
+    with pytest.raises((TypeError, ValueError), match="defect"):
+        TopologicalWaveguideRouter(grid_width=10, grid_height=6, defects={defect})
+
+
+@pytest.mark.parametrize("x, y", [(1.5, 0), (True, 0), ("3", "0")])
+def test_add_defect_rejects_non_integer_coordinates(x, y):
+    router = TopologicalWaveguideRouter(grid_width=10, grid_height=6)
+    with pytest.raises(TypeError, match="defect"):
+        router.add_defect(x, y)
+    assert router.defects == set()
