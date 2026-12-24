@@ -63,3 +63,40 @@ def test_server_export_circuit():
 
     res_netlist = server.export_circuit(unitary="hadamard", n_modes=2, export_format="netlist")
     assert "pic_netlist" in res_netlist
+
+
+def _run_stdio(monkeypatch, capsys, *lines: str) -> list[dict]:
+    import io
+    import json
+
+    from photonic_quantum_router.server import run_stdio_server
+
+    monkeypatch.setattr("sys.stdin", io.StringIO("\n".join(lines) + "\n"))
+    run_stdio_server()
+    return [json.loads(out) for out in capsys.readouterr().out.splitlines()]
+
+
+def test_stdio_errors_are_json_rpc_error_objects_with_the_request_id(monkeypatch, capsys):
+    replies = _run_stdio(
+        monkeypatch,
+        capsys,
+        '{"jsonrpc": "2.0", "id": 1, "method": "no_such_tool"}',
+        '{"jsonrpc": "2.0", "id": 2, "method": "decompose_unitary",'
+        ' "params": {"unitary": [[1, 2], [3, 4]]}}',
+        "not json",
+        "[1, 2]",
+        '{"jsonrpc": "2.0", "id": 5, "method": "simulate_hom_interference",'
+        ' "params": {"phase_points": 3}}',
+    )
+
+    assert [r["id"] for r in replies] == [1, 2, None, None, 5]
+    assert [r.get("error", {}).get("code") for r in replies] == [
+        -32601,
+        -32602,
+        -32700,
+        -32600,
+        None,
+    ]
+    assert "result" not in replies[0]
+    assert "not unitary" in replies[1]["error"]["message"]
+    assert replies[4]["result"]["hom_visibility"] >= 0.9
