@@ -47,3 +47,24 @@ def test_clements_non_unitary_raises():
     non_u = np.array([[1.0, 2.0], [3.0, 4.0]], dtype=complex)
     with pytest.raises(ValueError, match="Input matrix is not unitary"):
         clements_decompose(non_u)
+
+
+@pytest.mark.parametrize("n_modes", [3, 4, 5, 6])
+def test_clements_mzi_list_rebuilds_the_unitary(n_modes: int):
+    """Applying the returned MZIs in order, then the terminal phases, must give U back."""
+    from photonic_quantum_router.interferometer import MachZehnderInterferometer
+
+    u = random_unitary(n_modes)
+    res = clements_decompose(u)
+
+    rebuilt = np.eye(n_modes, dtype=complex)
+    for mzi in res.mzis:
+        rebuilt = (
+            MachZehnderInterferometer.clements_t_matrix(mzi.m, mzi.n, mzi.theta, mzi.phi, n_modes)
+            @ rebuilt
+        )
+    rebuilt = np.diag(np.exp(1j * np.array(res.diagonal_phases))) @ rebuilt
+
+    assert np.max(np.abs(rebuilt - u)) < 1e-10
+    # The rectangular mesh fills exactly N columns.
+    assert sorted({mzi.layer for mzi in res.mzis}) == list(range(n_modes))

@@ -28,3 +28,21 @@ def test_tolerance_monte_carlo():
     assert 0.95 <= res.mean_fidelity <= 1.0
     assert 0.0 <= res.std_fidelity <= 0.05
     assert res.mean_hom_visibility > 0.8
+
+
+def test_noise_free_tolerance_matches_ideal_fidelity():
+    """With every noise and loss source switched off, the Monte Carlo circuit is the target."""
+    rng = np.random.default_rng(7)
+    h = rng.normal(size=(4, 4)) + 1j * rng.normal(size=(4, 4))
+    u, _ = np.linalg.qr(h)
+
+    model = LossModel(
+        phase_jitter_std_rad=0.0,
+        splitting_ratio_error_std=0.0,
+        mzi_insertion_loss_db=0.0,
+    )
+    res = CircuitLossAnalyzer(loss_model=model).analyze_tolerance_and_fidelity(u, num_mc_samples=3)
+
+    assert res.ideal_fidelity > 0.999999
+    assert res.mean_fidelity > 0.999999
+    assert res.min_fidelity > 0.999999

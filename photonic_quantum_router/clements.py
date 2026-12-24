@@ -90,42 +90,42 @@ def clements_decompose(u: np.ndarray, atol: float = 1e-11) -> ClementsDecomposit
                 )
                 local_u = t_mat @ local_u
 
-    diag_phases = [float(np.angle(local_u[i, i])) for i in range(n_size)]
+    # After elimination, T_k ... T_1 @ U @ Ti_1 ... Ti_m = D, so
+    # U = T_1^dag ... T_k^dag @ D @ T(ti_m) ... T(ti_1). Move D to the output
+    # side by rewriting each T^dag @ D as D' @ T', which leaves U = D' times a
+    # product of T blocks that light traverses in order.
+    diag = np.array([local_u[i, i] for i in range(n_size)], dtype=np.complex128)
+    moved: list[tuple[int, int, float, float]] = []
+    for p in reversed(t_list):
+        m, n, theta = int(p[0]), int(p[1]), float(p[2])
+        phi = float(p[3])
+        d_m, d_n = diag[m], diag[n]
+        moved.append((m, n, theta, float(np.angle(-d_m / d_n))))
+        diag[m] = -np.exp(-1j * phi) * d_n
 
-    # Compile physical MZI parameter list
+    diag_phases = [float(np.angle(d)) for d in diag]
+
+    # Physical order: the right-hand Ti blocks act first, then the moved T blocks.
+    physical: list[tuple[int, int, float, float]] = [
+        (int(p[0]), int(p[1]), float(p[2]), float(p[3])) for p in ti_list
+    ] + moved
+
+    # Assign each MZI to the earliest mesh column after the MZIs it follows.
     mzis: list[MZIParameters] = []
-    layer_counter = 0
-
-    # T matrices (applied from left)
-    for p in t_list:
-        m, n, theta, phi, _ = p
-        mzis.append(
-            MZIParameters(
-                m=int(m),
-                n=int(n),
-                theta=float(theta),
-                phi=float(phi),
-                layer=layer_counter,
-            )
-        )
-        layer_counter += 1
-
-    # Ti matrices (applied from right)
-    for p in ti_list:
-        m, n, theta, phi, _ = p
-        mzis.append(
-            MZIParameters(
-                m=int(m),
-                n=int(n),
-                theta=float(theta),
-                phi=float(phi),
-                layer=layer_counter,
-            )
-        )
-        layer_counter += 1
+    next_free = [0] * n_size
+    for m, n, theta, phi in physical:
+        layer = max(next_free[m], next_free[n])
+        next_free[m] = next_free[n] = layer + 1
+        mzis.append(MZIParameters(m=m, n=n, theta=theta, phi=phi, layer=layer))
 
     # Reconstruct and evaluate precision
-    u_rec = clements_reconstruct(n_size, t_list, ti_list, diag_phases)
+    u_rec = np.eye(n_size, dtype=np.complex128)
+    for mzi in mzis:
+        t_mat = MachZehnderInterferometer.clements_t_matrix(
+            mzi.m, mzi.n, mzi.theta, mzi.phi, n_size
+        )
+        u_rec = t_mat @ u_rec
+    u_rec = np.diag(np.exp(1j * np.array(diag_phases))) @ u_rec
     rec_error = float(np.max(np.abs(u - u_rec)))
     trace_prod = np.trace(u.conj().T @ u_rec)
     fidelity = float(np.real((trace_prod * trace_prod.conjugate()) / (n_size**2)))
