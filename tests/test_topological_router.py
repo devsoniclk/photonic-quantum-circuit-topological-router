@@ -139,3 +139,15 @@ def test_bypassed_defects_count_ignores_defects_off_the_grid():
 
     assert res.success is True
     assert res.bypassed_defects_count == 1
+
+
+def test_delay_padding_never_makes_a_rail_longer_than_the_longest():
+    # Rail 0 changes row and rail 1 does not, so their lengths differ by one grid
+    # step. A serpentine loop adds two steps, so padding cannot close the gap.
+    router = TopologicalWaveguideRouter(grid_width=10, grid_height=8)
+    qubits = [DualRailQubit(qubit_id="q0", mode_0=0, mode_1=3)]
+    res = router.route_dual_rail_qubits(qubits, start_x=0, goal_x=9, target_mode_map={0: 1})
+
+    lengths = {p.path_id: p.total_length_um for p in res.paths}
+    assert lengths == {"q0_rail_0": 200.0, "q0_rail_1": 180.0}
+    assert res.max_delay_skew_ps == pytest.approx(20.0 * 2.45 / 299.792458, abs=1e-4)

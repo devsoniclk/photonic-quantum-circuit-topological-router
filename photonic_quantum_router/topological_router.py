@@ -115,7 +115,10 @@ class TopologicalWaveguideRouter:
     ) -> list[tuple[int, int]]:
         """Insert serpentine delay loops into shorter paths to match optical transit delay."""
         current_path = list(path)
-        while len(current_path) < target_length:
+        # Each serpentine loop adds two grid steps, so stop once one more loop would
+        # carry the path past the target. Paths whose lengths differ by an odd number
+        # of steps are left one step apart rather than made one step too long.
+        while len(current_path) + 2 <= target_length:
             expanded = False
             # Look for a straight segment that can be bowed into a serpentine detour
             for i in range(len(current_path) - 1):
