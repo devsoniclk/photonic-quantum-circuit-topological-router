@@ -25,25 +25,44 @@ from photonic_quantum_router.models import (
 from photonic_quantum_router.reck import reck_decompose
 from photonic_quantum_router.topological_router import TopologicalWaveguideRouter
 
+NAMED_UNITARIES = ("hadamard", "h", "dft", "fourier", "random", "haar")
+
 
 def _parse_unitary(u_raw: Any, n_modes: int = 4) -> np.ndarray:
-    """Helper to parse or generate a unitary matrix from tool arguments."""
+    """Helper to parse or generate a unitary matrix from tool arguments.
+
+    A string names a built in matrix (one of ``NAMED_UNITARIES``) of size ``n_modes``;
+    anything else is read as a nested list of numbers. Raises ``ValueError`` for an
+    unknown name or a mode count the named matrix cannot have.
+    """
     if isinstance(u_raw, str):
-        if u_raw.lower() == "hadamard" or u_raw.lower() == "h":
-            # 2x2 Hadamard or 2^k tensor product
+        name = u_raw.strip().lower()
+        if name not in NAMED_UNITARIES:
+            raise ValueError(
+                f"Unknown unitary {u_raw!r}: expected one of {', '.join(NAMED_UNITARIES)} "
+                "or a nested list of numbers"
+            )
+        min_modes = 2 if name in ("hadamard", "h") else 1
+        if isinstance(n_modes, bool) or not isinstance(n_modes, int) or n_modes < min_modes:
+            raise ValueError(
+                f"The {name} unitary needs an integer mode count of at least {min_modes}, "
+                f"got {n_modes!r}"
+            )
+        if name == "hadamard" or name == "h":
+            # 2x2 Hadamard on modes 0 and 1, identity on any further modes
             h2 = (1.0 / np.sqrt(2.0)) * np.array([[1.0, 1.0], [1.0, -1.0]], dtype=complex)
             if n_modes == 2:
                 return h2
             mat = np.eye(n_modes, dtype=complex)
             mat[:2, :2] = h2
             return mat
-        elif u_raw.lower() == "dft" or u_raw.lower() == "fourier":
+        elif name == "dft" or name == "fourier":
             # Discrete Fourier Transform matrix (multi-mode beam splitter)
             j = np.arange(n_modes)
             k = j.reshape((n_modes, 1))
             m = np.exp(-2j * np.pi * j * k / n_modes)
             return (1.0 / np.sqrt(n_modes)) * m
-        elif u_raw.lower() == "random" or u_raw.lower() == "haar":
+        elif name == "random" or name == "haar":
             # Haar-random unitary via QR
             h = np.random.randn(n_modes, n_modes) + 1j * np.random.randn(n_modes, n_modes)
             q, r = np.linalg.qr(h)

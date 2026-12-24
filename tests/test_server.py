@@ -127,3 +127,18 @@ def test_stdio_rejects_negative_photon_counts(monkeypatch, capsys):
     assert replies[0]["id"] == 7
     assert replies[0]["error"]["code"] == -32602
     assert "must not be negative" in replies[0]["error"]["message"]
+
+
+def test_stdio_names_the_known_unitaries_for_an_unknown_one(monkeypatch, capsys):
+    replies = _run_stdio(
+        monkeypatch,
+        capsys,
+        '{"jsonrpc": "2.0", "id": 3, "method": "decompose_unitary",'
+        ' "params": {"unitary": "hadamrd", "n_modes": 2}}',
+    )
+
+    assert replies[0]["id"] == 3
+    assert replies[0]["error"]["code"] == -32602
+    message = replies[0]["error"]["message"]
+    assert "Unknown unitary 'hadamrd'" in message
+    assert "hadamard" in message and "dft" in message

@@ -84,3 +84,18 @@ def test_cli_simulate_fock_rejects_invalid_input_photons(photons):
     assert result.exit_code == 2
     assert "--input-photons" in result.output
     assert "|0,0>" not in result.output
+
+
+@pytest.mark.parametrize(
+    ("command", "args", "message"),
+    [
+        ("decompose", ["--matrix", "dtf"], "Unknown unitary 'dtf'"),
+        ("analyze-loss", ["--matrix", "fourrier"], "Unknown unitary 'fourrier'"),
+        ("simulate-fock", ["--matrix", "hadamard", "--modes", "1", "-i", "1"], "at least 2"),
+        ("decompose", ["--matrix", "dft", "--modes", "0"], "at least 1"),
+    ],
+)
+def test_cli_reports_bad_matrix_choices_as_usage_errors(command, args, message):
+    result = CliRunner().invoke(cli, [command, *args])
+    assert result.exit_code == 2
+    assert message in result.output
