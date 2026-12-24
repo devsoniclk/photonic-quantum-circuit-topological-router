@@ -3,7 +3,26 @@
 import numpy as np
 
 from photonic_quantum_router._validation import check_unitary
+from photonic_quantum_router.interferometer import MachZehnderInterferometer
 from photonic_quantum_router.models import MZIParameters, ReckDecompositionResult
+
+
+def _factor_output_phases(block: np.ndarray) -> tuple[float, float, complex, complex]:
+    """Write a 2x2 unitary as diag(d_m, d_n) @ T(theta, phi) in the Clements T convention."""
+    sin_t, cos_t = abs(block[0, 1]), abs(block[1, 1])
+    theta = float(np.arctan2(sin_t, cos_t))
+    if cos_t > 1e-15:
+        d_n = block[1, 1] / cos_t
+    else:
+        d_n = block[1, 0] / sin_t
+    if sin_t > 1e-15:
+        d_m = -block[0, 1] / sin_t
+    else:
+        d_m = block[0, 0] / cos_t
+    # The first column of T is exp(i phi) * (cos theta, sin theta).
+    lead = block[0, 0] / d_m if cos_t >= sin_t else block[1, 0] / d_n
+    phi = float(np.angle(lead))
+    return theta, phi, complex(d_m), complex(d_n)
 
 
 def reck_decompose(u: np.ndarray, atol: float = 1e-11) -> ReckDecompositionResult:
@@ -25,11 +44,9 @@ def reck_decompose(u: np.ndarray, atol: float = 1e-11) -> ReckDecompositionResul
     local_u = check_unitary(u, atol)
     n_size = local_u.shape[0]
 
-    mzis: list[MZIParameters] = []
     ops: list[tuple[int, int, float, float]] = []
 
     # Triangular column-by-column elimination from bottom row up
-    layer_idx = 0
     for col in range(n_size - 1):
         for row in range(n_size - 1, col, -1):
             m = row - 1
@@ -56,21 +73,43 @@ def reck_decompose(u: np.ndarray, atol: float = 1e-11) -> ReckDecompositionResul
 
             local_u[[m, n], :] = t_inv @ local_u[[m, n], :]
             ops.append((m, n, theta, phi))
-            mzis.append(
-                MZIParameters(
-                    m=m,
-                    n=n,
-                    theta=theta,
-                    phi=phi,
-                    layer=layer_idx,
-                )
-            )
-            layer_idx += 1
 
-    diag_phases = [float(np.angle(local_u[i, i])) for i in range(n_size)]
+    # Elimination leaves U = A_1 ... A_k @ D with each A_i the adjoint of a nulling
+    # rotation, so D sits on the input side. Rewrite each A_i @ D as D' @ T_i, with
+    # T_i in the Clements T convention, until D is the terminal output layer and
+    # U = D' @ T_1 ... T_k. Light crosses T_k first, which is the order built here.
+    diag = np.array([local_u[i, i] for i in range(n_size)], dtype=np.complex128)
+    physical: list[tuple[int, int, float, float]] = []
+    for m, n, theta, phi in reversed(ops):
+        block = np.array(
+            [
+                [np.cos(theta) * diag[m], -np.exp(-1j * phi) * np.sin(theta) * diag[n]],
+                [np.exp(1j * phi) * np.sin(theta) * diag[m], np.cos(theta) * diag[n]],
+            ],
+            dtype=np.complex128,
+        )
+        new_theta, new_phi, d_m, d_n = _factor_output_phases(block)
+        diag[m], diag[n] = d_m, d_n
+        physical.append((m, n, new_theta, new_phi))
 
-    # Reconstruct and evaluate precision
-    u_rec = reck_reconstruct(n_size, ops, diag_phases)
+    diag_phases = [float(np.angle(d)) for d in diag]
+
+    # Assign each MZI to the earliest mesh column after the MZIs it follows.
+    mzis: list[MZIParameters] = []
+    next_free = [0] * n_size
+    for m, n, theta, phi in physical:
+        layer = max(next_free[m], next_free[n])
+        next_free[m] = next_free[n] = layer + 1
+        mzis.append(MZIParameters(m=m, n=n, theta=theta, phi=phi, layer=layer))
+
+    # Reconstruct from the returned MZIs and terminal phases, in light order
+    u_rec = np.eye(n_size, dtype=np.complex128)
+    for mzi in mzis:
+        t_mat = MachZehnderInterferometer.clements_t_matrix(
+            mzi.m, mzi.n, mzi.theta, mzi.phi, n_size
+        )
+        u_rec = t_mat @ u_rec
+    u_rec = np.diag(np.exp(1j * np.array(diag_phases))) @ u_rec
     rec_error = float(np.max(np.abs(u - u_rec)))
     trace_prod = np.trace(u.conj().T @ u_rec)
     fidelity = float(np.real((trace_prod * trace_prod.conjugate()) / (n_size**2)))
