@@ -113,3 +113,17 @@ def test_stdio_analyze_loss_uses_the_requested_loss_figures(monkeypatch, capsys)
 
     # Four mesh columns of 3 dB MZIs and no propagation loss.
     assert replies[0]["result"]["total_insertion_loss_db"] == 12.0
+
+
+def test_stdio_rejects_negative_photon_counts(monkeypatch, capsys):
+    replies = _run_stdio(
+        monkeypatch,
+        capsys,
+        '{"jsonrpc": "2.0", "id": 7, "method": "simulate_fock_state",'
+        ' "params": {"unitary": "hadamard", "n_modes": 2, "input_state": [1, -1]}}',
+    )
+
+    assert "result" not in replies[0]
+    assert replies[0]["id"] == 7
+    assert replies[0]["error"]["code"] == -32602
+    assert "must not be negative" in replies[0]["error"]["message"]

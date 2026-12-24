@@ -80,13 +80,22 @@ def decompose(matrix: str, modes: int, mesh: str, ascii_draw: bool):
 def simulate_fock(matrix: str, modes: int, input_photons: str):
     """Simulate multi-photon Fock state propagation through linear optical mesh."""
     u_mat = _parse_unitary(matrix, n_modes=modes)
-    input_tuple = tuple(int(x.strip()) for x in input_photons.split(","))
+    try:
+        input_tuple = tuple(int(x.strip()) for x in input_photons.split(","))
+    except ValueError as exc:
+        raise click.BadParameter(
+            f"expected comma-separated integers, got {input_photons!r}",
+            param_hint="--input-photons",
+        ) from exc
 
     console.print(
         f"[bold cyan]Simulating Fock state |{','.join(str(x) for x in input_tuple)}> through {matrix}...[/bold cyan]"
     )
     sim = FockStateSimulator(u_mat)
-    res = sim.simulate(input_tuple)
+    try:
+        res = sim.simulate(input_tuple)
+    except ValueError as exc:
+        raise click.BadParameter(str(exc), param_hint="--input-photons") from exc
 
     table = Table(title="Output Fock State Distribution")
     table.add_column("Output Fock State", style="cyan")
