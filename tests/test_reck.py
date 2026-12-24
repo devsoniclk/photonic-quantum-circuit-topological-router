@@ -39,3 +39,16 @@ def test_reck_non_unitary_raises():
     non_u = np.array([[2.0, 0.0], [0.0, 1.0]], dtype=complex)
     with pytest.raises(ValueError, match="Input matrix is not unitary"):
         reck_decompose(non_u)
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        np.full((2, 2), np.nan, dtype=complex),
+        np.array([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], dtype=complex),
+        np.zeros((0, 0), dtype=complex),
+    ],
+)
+def test_reck_rejects_malformed_matrices(bad):
+    with pytest.raises(ValueError, match="Input matrix"):
+        reck_decompose(bad)
