@@ -37,8 +37,9 @@ class CircuitLossAnalyzer:
             raise ValueError(
                 f"Tolerance analysis needs at least one Monte Carlo sample, got {num_mc_samples}"
             )
-        n_modes = u_target.shape[0]
         decomp = clements_decompose(u_target)
+        u_target = np.asarray(u_target, dtype=np.complex128)
+        n_modes = decomp.num_modes
         ideal_fidelity = decomp.unitary_fidelity
 
         fidelities: list[float] = []
