@@ -112,3 +112,10 @@ def test_cli_route_accepts_a_trailing_semicolon_and_no_defects():
     for defects in ["5,2;", ""]:
         result = CliRunner().invoke(cli, ["route", "--defects", defects])
         assert result.exit_code == 0, result.output
+
+
+@pytest.mark.parametrize("args", [["analyze-loss", "--samples", "0"], ["hom-dip", "--points", "0"]])
+def test_cli_rejects_empty_sample_counts(args):
+    result = CliRunner().invoke(cli, args)
+    assert result.exit_code == 2
+    assert "Invalid value" in result.output

@@ -85,3 +85,9 @@ def test_transition_amplitude_rejects_negative_output_counts():
 def test_simulator_rejects_non_square_circuits():
     with pytest.raises(ValueError, match="square"):
         FockStateSimulator(np.ones((2, 3), dtype=complex))
+
+
+@pytest.mark.parametrize("points", [0, -3])
+def test_hom_dip_needs_at_least_one_phase_point(points):
+    with pytest.raises(ValueError, match="at least one phase point"):
+        simulate_hom_dip(phase_points=points)

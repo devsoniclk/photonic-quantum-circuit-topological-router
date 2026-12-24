@@ -172,7 +172,7 @@ def route(qubits: int, width: int, height: int, defects: str):
 
 
 @cli.command()
-@click.option("--points", default=30, type=int, help="Phase sweep sample points")
+@click.option("--points", default=30, type=click.IntRange(min=1), help="Phase sweep sample points")
 def hom_dip(points: int):
     """Simulate two-photon Hong-Ou-Mandel quantum interference dip."""
     res = simulate_hom_dip(phase_points=points)
@@ -185,7 +185,7 @@ def hom_dip(points: int):
 @cli.command()
 @click.option("--matrix", "-m", default="dft", help="Unitary matrix type")
 @click.option("--modes", "-n", default=4, type=int, help="Number of modes")
-@click.option("--samples", default=40, type=int, help="Monte Carlo trials")
+@click.option("--samples", default=40, type=click.IntRange(min=1), help="Monte Carlo trials")
 def analyze_loss(matrix: str, modes: int, samples: int):
     """Analyze hardware loss, thermal jitter, and circuit fidelity."""
     u_mat = _cli_unitary(matrix, modes)

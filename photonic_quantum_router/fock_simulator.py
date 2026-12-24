@@ -140,6 +140,8 @@ def simulate_hom_dip(
     phase_points: int = 40,
 ) -> dict[str, Any]:
     """Simulate Hong-Ou-Mandel two-photon quantum interference dip curve."""
+    if phase_points < 1:
+        raise ValueError(f"The HOM sweep needs at least one phase point, got {phase_points}")
     phases = np.linspace(0.0, np.pi, phase_points)
     coincidences = []
 

@@ -1,6 +1,7 @@
 """Tests for hardware loss analysis and Monte Carlo tolerance calculations."""
 
 import numpy as np
+import pytest
 
 from photonic_quantum_router.clements import clements_decompose
 from photonic_quantum_router.loss_analyzer import CircuitLossAnalyzer
@@ -46,3 +47,10 @@ def test_noise_free_tolerance_matches_ideal_fidelity():
     assert res.ideal_fidelity > 0.999999
     assert res.mean_fidelity > 0.999999
     assert res.min_fidelity > 0.999999
+
+
+@pytest.mark.parametrize("samples", [0, -3])
+def test_tolerance_analysis_needs_at_least_one_sample(samples):
+    analyzer = CircuitLossAnalyzer()
+    with pytest.raises(ValueError, match="at least one Monte Carlo sample"):
+        analyzer.analyze_tolerance_and_fidelity(np.eye(2, dtype=complex), num_mc_samples=samples)

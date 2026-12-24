@@ -33,6 +33,10 @@ class CircuitLossAnalyzer:
         num_mc_samples: int = 50,
     ) -> ToleranceAnalysisResult:
         """Monte Carlo analysis of circuit fidelity and HOM visibility under stochastic hardware errors."""
+        if num_mc_samples < 1:
+            raise ValueError(
+                f"Tolerance analysis needs at least one Monte Carlo sample, got {num_mc_samples}"
+            )
         n_modes = u_target.shape[0]
         decomp = clements_decompose(u_target)
         ideal_fidelity = decomp.unitary_fidelity
