@@ -23,6 +23,14 @@ from photonic_quantum_router.topological_router import TopologicalWaveguideRoute
 console = Console()
 
 
+def _cli_unitary(matrix: str, modes: int):
+    """Build the named unitary, reporting an unknown name or bad size as a usage error."""
+    try:
+        return _parse_unitary(matrix, n_modes=modes)
+    except ValueError as exc:
+        raise click.BadParameter(str(exc), param_hint="'--matrix' / '--modes'") from exc
+
+
 @click.group()
 @click.version_option(version="0.1.0")
 def cli():
@@ -41,7 +49,7 @@ def cli():
 @click.option("--ascii-draw", is_flag=True, help="Render ASCII schematic diagram")
 def decompose(matrix: str, modes: int, mesh: str, ascii_draw: bool):
     """Compile a unitary operator into Clements or Reck physical MZI mesh."""
-    u_mat = _parse_unitary(matrix, n_modes=modes)
+    u_mat = _cli_unitary(matrix, modes)
     console.print(f"[bold cyan]Compiling {modes}x{modes} unitary matrix ({matrix})...[/bold cyan]")
 
     if mesh == "reck":
@@ -79,7 +87,7 @@ def decompose(matrix: str, modes: int, mesh: str, ascii_draw: bool):
 )
 def simulate_fock(matrix: str, modes: int, input_photons: str):
     """Simulate multi-photon Fock state propagation through linear optical mesh."""
-    u_mat = _parse_unitary(matrix, n_modes=modes)
+    u_mat = _cli_unitary(matrix, modes)
     try:
         input_tuple = tuple(int(x.strip()) for x in input_photons.split(","))
     except ValueError as exc:
@@ -171,7 +179,7 @@ def hom_dip(points: int):
 @click.option("--samples", default=40, type=int, help="Monte Carlo trials")
 def analyze_loss(matrix: str, modes: int, samples: int):
     """Analyze hardware loss, thermal jitter, and circuit fidelity."""
-    u_mat = _parse_unitary(matrix, n_modes=modes)
+    u_mat = _cli_unitary(matrix, modes)
     analyzer = CircuitLossAnalyzer(loss_model=LossModel())
     res = analyzer.analyze_tolerance_and_fidelity(u_mat, num_mc_samples=samples)
 
