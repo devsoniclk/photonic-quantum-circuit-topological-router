@@ -2,6 +2,7 @@
 
 import numpy as np
 
+from photonic_quantum_router._validation import check_unitary
 from photonic_quantum_router.models import MZIParameters, ReckDecompositionResult
 
 
@@ -21,15 +22,8 @@ def reck_decompose(u: np.ndarray, atol: float = 1e-11) -> ReckDecompositionResul
         Decomposition parameters including triangular MZI configurations, terminal phases,
         reconstruction error, and fidelity.
     """
-    local_u = np.array(u, dtype=np.complex128, copy=True)
+    local_u = check_unitary(u, atol)
     n_size = local_u.shape[0]
-
-    # Verify input matrix is unitary
-    unitarity_dev = np.max(np.abs(local_u @ local_u.conj().T - np.eye(n_size)))
-    if unitarity_dev > atol:
-        raise ValueError(
-            f"Input matrix is not unitary: max(|U @ U^dag - I|) = {unitarity_dev:.2e} > {atol:.2e}"
-        )
 
     mzis: list[MZIParameters] = []
     ops: list[tuple[int, int, float, float]] = []

@@ -68,3 +68,18 @@ def test_clements_mzi_list_rebuilds_the_unitary(n_modes: int):
     assert np.max(np.abs(rebuilt - u)) < 1e-10
     # The rectangular mesh fills exactly N columns.
     assert sorted({mzi.layer for mzi in res.mzis}) == list(range(n_modes))
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        np.full((2, 2), np.nan, dtype=complex),
+        np.array([[np.inf, 0.0], [0.0, 1.0]], dtype=complex),
+        np.array([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], dtype=complex),
+        np.zeros((0, 0), dtype=complex),
+        np.array([1.0, 0.0], dtype=complex),
+    ],
+)
+def test_clements_rejects_malformed_matrices(bad):
+    with pytest.raises(ValueError, match="Input matrix"):
+        clements_decompose(bad)
