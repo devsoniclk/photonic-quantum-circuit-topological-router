@@ -25,6 +25,16 @@ class TopologicalWaveguideRouter:
         loss_model: LossModel | None = None,
         photon_coherence_time_ps: float = 0.5,
     ):
+        if grid_width < 1 or grid_height < 1:
+            raise ValueError(
+                f"Grid must be at least 1x1, got width={grid_width}, height={grid_height}"
+            )
+        if not pitch_um > 0:
+            raise ValueError(f"pitch_um must be positive, got {pitch_um}")
+        if not photon_coherence_time_ps > 0:
+            raise ValueError(
+                f"photon_coherence_time_ps must be positive, got {photon_coherence_time_ps}"
+            )
         self.width = grid_width
         self.height = grid_height
         self.pitch_um = pitch_um
@@ -142,10 +152,16 @@ class TopologicalWaveguideRouter:
         self,
         qubits: list[DualRailQubit],
         start_x: int = 0,
-        goal_x: int = 25,
+        goal_x: int | None = None,
         target_mode_map: dict[int, int] | None = None,
     ) -> RoutingResult:
-        """Route multiple dual-rail qubits across the grid with obstacle avoidance and delay matching."""
+        """Route multiple dual-rail qubits across the grid with obstacle avoidance and delay matching.
+
+        ``goal_x`` defaults to the last grid column. Raises ``ValueError`` when a column or
+        mode lies outside the grid or when two rails share an input or output mode.
+        """
+        if goal_x is None:
+            goal_x = self.width - 1
         occupied: set[tuple[int, int]] = set()
         raw_paths: dict[str, list[tuple[int, int]]] = {}
         all_routed = True
@@ -155,6 +171,25 @@ class TopologicalWaveguideRouter:
             for rail, in_mode in [(0, q.mode_0), (1, q.mode_1)]:
                 out_mode = target_mode_map.get(in_mode, in_mode) if target_mode_map else in_mode
                 rails.append((f"{q.qubit_id}_rail_{rail}", (start_x, in_mode), (goal_x, out_mode)))
+
+        for label, x in (("start_x", start_x), ("goal_x", goal_x)):
+            if not 0 <= x < self.width:
+                raise ValueError(f"{label}={x} is outside the grid columns 0..{self.width - 1}")
+        for side, index in (("input", 1), ("output", 2)):
+            seen: dict[int, str] = {}
+            for rail in rails:
+                path_id, mode = rail[0], rail[index][1]
+                if not 0 <= mode < self.height:
+                    raise ValueError(
+                        f"{path_id} {side} mode {mode} is outside the grid rows "
+                        f"0..{self.height - 1}"
+                    )
+                if mode in seen:
+                    raise ValueError(
+                        f"{path_id} and {seen[mode]} share {side} mode {mode}; "
+                        "every rail needs its own waveguide"
+                    )
+                seen[mode] = path_id
 
         # Input and output ports belong to their own rail: no other waveguide may pass
         # through them, including rails routed before the port's owner.

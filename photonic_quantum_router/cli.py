@@ -118,12 +118,15 @@ def route(qubits: int, width: int, height: int, defects: str):
         DualRailQubit(qubit_id=f"q{i}", mode_0=2 * i, mode_1=2 * i + 1) for i in range(qubits)
     ]
 
-    router = TopologicalWaveguideRouter(
-        grid_width=width,
-        grid_height=height,
-        defects=set(defect_list),
-    )
-    res = router.route_dual_rail_qubits(qubit_list, start_x=0, goal_x=width - 1)
+    try:
+        router = TopologicalWaveguideRouter(
+            grid_width=width,
+            grid_height=height,
+            defects=set(defect_list),
+        )
+        res = router.route_dual_rail_qubits(qubit_list, start_x=0, goal_x=width - 1)
+    except ValueError as exc:
+        raise click.UsageError(str(exc)) from exc
 
     table = Table(title="Topological Routing Summary")
     table.add_column("Metric", style="cyan")

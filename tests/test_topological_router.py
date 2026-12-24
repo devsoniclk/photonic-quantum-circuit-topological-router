@@ -1,5 +1,7 @@
 """Tests for topological waveguide routing and delay line matching."""
 
+import pytest
+
 from photonic_quantum_router.models import DualRailQubit
 from photonic_quantum_router.topological_router import TopologicalWaveguideRouter
 
@@ -78,3 +80,51 @@ def test_defective_input_port_is_not_routed():
     )
 
     assert res.success is False
+
+
+@pytest.mark.parametrize(
+    "qubits, message",
+    [
+        ([DualRailQubit(qubit_id="q0", mode_0=1, mode_1=1)], "share input mode 1"),
+        (
+            [
+                DualRailQubit(qubit_id="q0", mode_0=1, mode_1=2),
+                DualRailQubit(qubit_id="q1", mode_0=2, mode_1=3),
+            ],
+            "share input mode 2",
+        ),
+        ([DualRailQubit(qubit_id="q0", mode_0=1, mode_1=7)], "outside the grid rows"),
+        ([DualRailQubit(qubit_id="q0", mode_0=-1, mode_1=0)], "outside the grid rows"),
+    ],
+)
+def test_router_rejects_invalid_rail_modes(qubits, message):
+    router = TopologicalWaveguideRouter(grid_width=10, grid_height=6)
+    with pytest.raises(ValueError, match=message):
+        router.route_dual_rail_qubits(qubits, start_x=0, goal_x=9)
+
+
+def test_router_rejects_output_modes_that_collide():
+    router = TopologicalWaveguideRouter(grid_width=10, grid_height=6)
+    qubits = [DualRailQubit(qubit_id="q0", mode_0=1, mode_1=2)]
+    with pytest.raises(ValueError, match="share output mode 2"):
+        router.route_dual_rail_qubits(qubits, start_x=0, goal_x=9, target_mode_map={1: 2})
+
+
+def test_router_rejects_columns_outside_the_grid():
+    router = TopologicalWaveguideRouter(grid_width=10, grid_height=6)
+    qubits = [DualRailQubit(qubit_id="q0", mode_0=1, mode_1=2)]
+    with pytest.raises(ValueError, match="goal_x=25"):
+        router.route_dual_rail_qubits(qubits, start_x=0, goal_x=25)
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"photon_coherence_time_ps": 0.0},
+        {"pitch_um": -5.0},
+        {"grid_width": 0},
+    ],
+)
+def test_router_rejects_invalid_construction(kwargs):
+    with pytest.raises(ValueError):
+        TopologicalWaveguideRouter(**kwargs)
