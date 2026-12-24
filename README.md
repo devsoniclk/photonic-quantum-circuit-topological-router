@@ -98,7 +98,8 @@ for state, prob in output.probabilities.items():
 # Output:
 #   |2,0>: 0.5000
 #   |0,2>: 0.5000
-#   |1,1>: 0.0000 (Quantum interference dip)
+# |1,1> is not listed: two photon interference cancels it (the HOM dip),
+# and simulate() only returns states with nonzero probability.
 ```
 
 ### 3. Topological Waveguide Routing with Defect Avoidance
