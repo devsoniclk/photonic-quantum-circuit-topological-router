@@ -110,3 +110,15 @@ def test_clements_accepts_a_nested_list():
     assert res.num_mzis == 1
     assert res.reconstruction_error < 1e-12
     assert res.unitary_fidelity == pytest.approx(1.0)
+
+
+@pytest.mark.parametrize("seed", range(5))
+def test_clements_phases_lie_in_the_documented_ranges(seed: int):
+    rng = np.random.default_rng(seed)
+    q, r = np.linalg.qr(rng.normal(size=(5, 5)) + 1j * rng.normal(size=(5, 5)))
+    res = clements_decompose(q * (np.diagonal(r) / np.abs(np.diagonal(r))))
+
+    for mzi in res.mzis:
+        assert 0.0 <= mzi.theta <= np.pi / 2
+        assert 0.0 <= mzi.phi < 2 * np.pi
+    assert res.reconstruction_error < 1e-10
