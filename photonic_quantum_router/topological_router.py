@@ -150,26 +150,35 @@ class TopologicalWaveguideRouter:
         raw_paths: dict[str, list[tuple[int, int]]] = {}
         all_routed = True
 
+        rails: list[tuple[str, tuple[int, int], tuple[int, int]]] = []
         for q in qubits:
             for rail, in_mode in [(0, q.mode_0), (1, q.mode_1)]:
                 out_mode = target_mode_map.get(in_mode, in_mode) if target_mode_map else in_mode
-                start = (start_x, in_mode)
-                goal = (goal_x, out_mode)
+                rails.append((f"{q.qubit_id}_rail_{rail}", (start_x, in_mode), (goal_x, out_mode)))
 
-                p = self._find_shortest_path(start, goal, occupied)
-                path_id = f"{q.qubit_id}_rail_{rail}"
-                if p is None:
-                    all_routed = False
-                    raw_paths[path_id] = [start, goal]
-                else:
-                    raw_paths[path_id] = p
-                    # Reserve interior nodes to prevent waveguide crossing collisions
-                    for node in p[1:-1]:
-                        occupied.add(node)
+        # Input and output ports belong to their own rail: no other waveguide may pass
+        # through them, including rails routed before the port's owner.
+        terminals = {start for _, start, _ in rails} | {goal for _, _, goal in rails}
+
+        for path_id, start, goal in rails:
+            blocked = occupied | (terminals - {start, goal})
+            if start in self.defects:
+                p = None
+            else:
+                p = self._find_shortest_path(start, goal, blocked)
+            if p is None:
+                all_routed = False
+                raw_paths[path_id] = [start, goal]
+            else:
+                raw_paths[path_id] = p
+                # Reserve interior nodes to prevent waveguide crossing collisions
+                for node in p[1:-1]:
+                    occupied.add(node)
 
         # Equalize optical delays across paths to maintain Hong-Ou-Mandel indistinguishability
         max_len = max((len(p) for p in raw_paths.values()), default=0)
         balanced_paths: dict[str, list[tuple[int, int]]] = {}
+        occupied |= terminals
         for path_id, p in raw_paths.items():
             balanced = self._pad_path_for_delay_matching(p, max_len, occupied)
             balanced_paths[path_id] = balanced
