@@ -160,6 +160,85 @@ class PhotonicRouterMCPServer:
             return export_photonic_json(decomp)
 
 
+class _MethodNotFound(Exception):
+    """Raised for a JSON-RPC method name the server does not provide."""
+
+
+def _dispatch(server: PhotonicRouterMCPServer, method: Any, params: dict[str, Any]) -> Any:
+    """Call the tool named by ``method`` with its JSON-RPC ``params``."""
+    if method == "decompose_unitary":
+        return server.decompose_unitary(
+            params.get("unitary", "dft"),
+            mesh_type=params.get("mesh_type", "clements_rectangular"),
+            n_modes=params.get("n_modes", 4),
+        )
+    if method == "simulate_fock_state":
+        return server.simulate_fock_state(
+            params.get("unitary", "hadamard"),
+            input_state=params.get("input_state", [1, 1]),
+            n_modes=params.get("n_modes", 2),
+        )
+    if method == "route_dual_rail_waveguides":
+        return server.route_dual_rail_waveguides(
+            qubit_modes=params.get("qubit_modes", [[0, 1]]),
+            defects=params.get("defects", []),
+            grid_width=params.get("grid_width", 25),
+            grid_height=params.get("grid_height", 12),
+        )
+    if method == "simulate_hom_interference":
+        return server.simulate_hom_interference(phase_points=params.get("phase_points", 30))
+    if method == "analyze_circuit_loss":
+        return server.analyze_circuit_loss(
+            params.get("unitary", "dft"),
+            n_modes=params.get("n_modes", 4),
+            mc_samples=params.get("mc_samples", 30),
+        )
+    if method == "export_circuit":
+        return server.export_circuit(
+            params.get("unitary", "dft"),
+            n_modes=params.get("n_modes", 4),
+            export_format=params.get("export_format", "json"),
+        )
+    raise _MethodNotFound(f"Unknown method {method}")
+
+
+def _error(req_id: Any, code: int, message: str) -> dict[str, Any]:
+    """Build a JSON-RPC 2.0 error response."""
+    return {"jsonrpc": "2.0", "id": req_id, "error": {"code": code, "message": message}}
+
+
+def handle_request_line(server: PhotonicRouterMCPServer, line: str) -> dict[str, Any]:
+    """Answer one JSON-RPC 2.0 request line with a result or a JSON-RPC error object.
+
+    Errors carry the request ``id`` so a client can match them to its call, and use the
+    standard codes: -32700 parse error, -32600 invalid request, -32601 unknown method,
+    -32602 invalid params (including a rejected matrix or grid) and -32603 internal error.
+    """
+    try:
+        req = json.loads(line)
+    except json.JSONDecodeError as exc:
+        return _error(None, -32700, f"Parse error: {exc}")
+    if not isinstance(req, dict):
+        return _error(None, -32600, "Invalid Request: expected a JSON object")
+
+    req_id = req.get("id")
+    params = req.get("params")
+    if params is None:
+        params = {}
+    if not isinstance(params, dict):
+        return _error(req_id, -32602, "Invalid params: expected a JSON object of named params")
+
+    try:
+        res = _dispatch(server, req.get("method"), params)
+    except _MethodNotFound as exc:
+        return _error(req_id, -32601, str(exc))
+    except (ValueError, TypeError, KeyError, IndexError) as exc:
+        return _error(req_id, -32602, str(exc))
+    except Exception as exc:  # noqa: BLE001
+        return _error(req_id, -32603, str(exc))
+    return {"jsonrpc": "2.0", "id": req_id, "result": res}
+
+
 def run_stdio_server():
     """Stdio JSON-RPC loop handling FastMCP tool calls."""
     server = PhotonicRouterMCPServer()
@@ -167,55 +246,9 @@ def run_stdio_server():
         line = line.strip()
         if not line:
             continue
-        try:
-            req = json.loads(line)
-            req_id = req.get("id")
-            method = req.get("method")
-            params = req.get("params", {})
-
-            if method == "decompose_unitary":
-                res = server.decompose_unitary(
-                    params.get("unitary", "dft"),
-                    mesh_type=params.get("mesh_type", "clements_rectangular"),
-                    n_modes=params.get("n_modes", 4),
-                )
-            elif method == "simulate_fock_state":
-                res = server.simulate_fock_state(
-                    params.get("unitary", "hadamard"),
-                    input_state=params.get("input_state", [1, 1]),
-                    n_modes=params.get("n_modes", 2),
-                )
-            elif method == "route_dual_rail_waveguides":
-                res = server.route_dual_rail_waveguides(
-                    qubit_modes=params.get("qubit_modes", [[0, 1]]),
-                    defects=params.get("defects", []),
-                    grid_width=params.get("grid_width", 25),
-                    grid_height=params.get("grid_height", 12),
-                )
-            elif method == "simulate_hom_interference":
-                res = server.simulate_hom_interference(phase_points=params.get("phase_points", 30))
-            elif method == "analyze_circuit_loss":
-                res = server.analyze_circuit_loss(
-                    params.get("unitary", "dft"),
-                    n_modes=params.get("n_modes", 4),
-                    mc_samples=params.get("mc_samples", 30),
-                )
-            elif method == "export_circuit":
-                res = server.export_circuit(
-                    params.get("unitary", "dft"),
-                    n_modes=params.get("n_modes", 4),
-                    export_format=params.get("export_format", "json"),
-                )
-            else:
-                res = {"error": f"Unknown method {method}"}
-
-            out = json.dumps({"jsonrpc": "2.0", "id": req_id, "result": res})
-            sys.stdout.write(out + "\n")
-            sys.stdout.flush()
-        except Exception as e:  # noqa: BLE001
-            out = json.dumps({"jsonrpc": "2.0", "error": str(e)})
-            sys.stdout.write(out + "\n")
-            sys.stdout.flush()
+        out = json.dumps(handle_request_line(server, line))
+        sys.stdout.write(out + "\n")
+        sys.stdout.flush()
 
 
 if __name__ == "__main__":
