@@ -37,7 +37,8 @@ def _parse_unitary(u_raw: Any, n_modes: int = 4) -> np.ndarray:
 
     A string names a built in matrix (one of ``NAMED_UNITARIES``) of size ``n_modes``;
     anything else is read as a nested list of numbers. Raises ``ValueError`` for an
-    unknown name or a mode count the named matrix cannot have.
+    unknown name, a mode count the named matrix cannot have, or a list that is not
+    a matrix of numbers.
     """
     if isinstance(u_raw, str):
         name = u_raw.strip().lower()
@@ -75,8 +76,10 @@ def _parse_unitary(u_raw: Any, n_modes: int = 4) -> np.ndarray:
             return q * ph
 
     # Otherwise assume nested list of numbers
-    arr = np.array(u_raw, dtype=np.complex128)
-    return arr
+    try:
+        return np.array(u_raw, dtype=np.complex128)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"Could not read the unitary as a nested list of numbers: {exc}") from exc
 
 
 def _check_list(value: Any, name: str) -> list[Any]:
