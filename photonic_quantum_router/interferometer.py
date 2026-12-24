@@ -4,6 +4,15 @@ import numpy as np
 
 from photonic_quantum_router.models import LossModel, MZIParameters
 
+_TWO_PI = 2.0 * np.pi
+
+
+def wrap_phase(phi: float) -> float:
+    """Return the phase ``phi`` mapped into ``[0, 2*pi)``, the range a phase shifter is set in."""
+    wrapped = float(np.mod(phi, _TWO_PI))
+    # np.mod of a tiny negative phase rounds up to exactly 2*pi, which is phase 0.
+    return 0.0 if wrapped >= _TWO_PI else wrapped
+
 
 class PhaseShifter:
     """Thermo-optic or electro-optic phase shifter component."""

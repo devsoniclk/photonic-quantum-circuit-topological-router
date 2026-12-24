@@ -3,7 +3,7 @@
 import numpy as np
 
 from photonic_quantum_router._validation import check_unitary
-from photonic_quantum_router.interferometer import MachZehnderInterferometer
+from photonic_quantum_router.interferometer import MachZehnderInterferometer, wrap_phase
 from photonic_quantum_router.models import ClementsDecompositionResult, MZIParameters
 
 
@@ -111,7 +111,7 @@ def clements_decompose(u: np.ndarray, atol: float = 1e-11) -> ClementsDecomposit
     for m, n, theta, phi in physical:
         layer = max(next_free[m], next_free[n])
         next_free[m] = next_free[n] = layer + 1
-        mzis.append(MZIParameters(m=m, n=n, theta=theta, phi=phi, layer=layer))
+        mzis.append(MZIParameters(m=m, n=n, theta=theta, phi=wrap_phase(phi), layer=layer))
 
     # Reconstruct and evaluate precision
     u_rec = np.eye(n_size, dtype=np.complex128)

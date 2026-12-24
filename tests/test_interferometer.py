@@ -3,7 +3,11 @@
 import numpy as np
 import pytest
 
-from photonic_quantum_router.interferometer import MachZehnderInterferometer, PhaseShifter
+from photonic_quantum_router.interferometer import (
+    MachZehnderInterferometer,
+    PhaseShifter,
+    wrap_phase,
+)
 from photonic_quantum_router.models import LossModel
 
 
@@ -54,3 +58,20 @@ def test_mzi_to_parameters():
     assert params.layer == 3
     assert params.theta == 0.5
     assert params.phi == 1.1
+
+
+@pytest.mark.parametrize(
+    ("phi", "expected"),
+    [
+        (0.0, 0.0),
+        (np.pi, np.pi),
+        (-np.pi / 2, 3 * np.pi / 2),
+        (2 * np.pi, 0.0),
+        (-1e-17, 0.0),
+        (5 * np.pi, np.pi),
+    ],
+)
+def test_wrap_phase_maps_into_zero_to_two_pi(phi, expected):
+    wrapped = wrap_phase(phi)
+    assert 0.0 <= wrapped < 2 * np.pi
+    assert wrapped == pytest.approx(expected)
