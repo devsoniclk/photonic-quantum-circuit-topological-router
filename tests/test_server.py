@@ -202,3 +202,18 @@ def test_stdio_rejects_malformed_route_entries(monkeypatch, capsys, params):
 
     assert replies[0]["id"] == 4
     assert replies[0]["error"]["code"] == -32602
+
+
+@pytest.mark.parametrize(
+    "size", ['"grid_width": "25"', '"grid_height": "12"', '"grid_width": null']
+)
+def test_stdio_names_a_grid_size_that_is_not_an_integer(monkeypatch, capsys, size):
+    replies = _run_stdio(
+        monkeypatch,
+        capsys,
+        '{"jsonrpc": "2.0", "id": 5, "method": "route_dual_rail_waveguides",'
+        f' "params": {{{size}}}}}',
+    )
+
+    assert replies[0]["error"]["code"] == -32602
+    assert "must be an integer" in replies[0]["error"]["message"]

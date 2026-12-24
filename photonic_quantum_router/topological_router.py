@@ -39,6 +39,9 @@ class TopologicalWaveguideRouter:
         loss_model: LossModel | None = None,
         photon_coherence_time_ps: float = 0.5,
     ):
+        for name, size in (("grid_width", grid_width), ("grid_height", grid_height)):
+            if isinstance(size, (bool, np.bool_)) or not isinstance(size, (int, np.integer)):
+                raise TypeError(f"{name} must be an integer, got {size!r}")
         if grid_width < 1 or grid_height < 1:
             raise ValueError(
                 f"Grid must be at least 1x1, got width={grid_width}, height={grid_height}"

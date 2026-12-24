@@ -167,3 +167,11 @@ def test_add_defect_rejects_non_integer_coordinates(x, y):
     with pytest.raises(TypeError, match="defect"):
         router.add_defect(x, y)
     assert router.defects == set()
+
+
+@pytest.mark.parametrize(
+    "kwargs", [{"grid_width": "25"}, {"grid_height": 6.5}, {"grid_width": True}]
+)
+def test_router_rejects_grid_sizes_that_are_not_integers(kwargs):
+    with pytest.raises(TypeError, match=f"{next(iter(kwargs))} must be an integer"):
+        TopologicalWaveguideRouter(**kwargs)
