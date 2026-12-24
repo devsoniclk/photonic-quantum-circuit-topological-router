@@ -92,7 +92,9 @@ class CircuitLossAnalyzer:
                     sub_u = sub_u / sub_norm
                 sim = FockStateSimulator(sub_u)
                 res = sim.simulate((1, 1))
-                coinc = res.probabilities.get("|1,1>", 0.5)
+                # simulate() leaves out states with no probability, so a missing
+                # |1,1> entry is a fully cancelled coincidence, not a classical one.
+                coinc = res.probabilities.get("|1,1>", 0.0)
                 # Visibility relative to classical 0.5 limit
                 vis = max(0.0, 1.0 - 2.0 * coinc)
                 hom_visibilities.append(vis)

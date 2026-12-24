@@ -72,3 +72,12 @@ def test_tolerance_analysis_rejects_sample_counts_that_are_not_integers(samples)
     analyzer = CircuitLossAnalyzer()
     with pytest.raises(TypeError, match="num_mc_samples must be an integer"):
         analyzer.analyze_tolerance_and_fidelity(np.eye(2, dtype=complex), num_mc_samples=samples)
+
+
+def test_noise_free_beam_splitter_reports_full_hom_visibility():
+    """A perfect 50:50 splitter cancels the |1,1> coincidence, which is full visibility."""
+    h = (1.0 / np.sqrt(2.0)) * np.array([[1.0, 1.0], [1.0, -1.0]], dtype=complex)
+    model = LossModel(phase_jitter_std_rad=0.0, splitting_ratio_error_std=0.0)
+    res = CircuitLossAnalyzer(loss_model=model).analyze_tolerance_and_fidelity(h, num_mc_samples=3)
+
+    assert res.mean_hom_visibility == pytest.approx(1.0)
