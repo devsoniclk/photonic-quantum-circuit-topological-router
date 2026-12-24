@@ -235,3 +235,38 @@ def test_stdio_names_a_sample_count_that_is_not_an_integer(monkeypatch, capsys, 
 
     assert replies[0]["error"]["code"] == -32602
     assert "must be an integer" in replies[0]["error"]["message"]
+
+
+@pytest.mark.parametrize(
+    "method, params, name",
+    [
+        ("route_dual_rail_waveguides", '{"qubit_modes": "01"}', "qubit_modes"),
+        ("route_dual_rail_waveguides", '{"qubit_modes": null}', "qubit_modes"),
+        ("route_dual_rail_waveguides", '{"defects": "5,2"}', "defects"),
+        ("route_dual_rail_waveguides", '{"defects": 5}', "defects"),
+        ("simulate_fock_state", '{"input_state": 5}', "input_state"),
+        ("simulate_fock_state", '{"input_state": "11"}', "input_state"),
+    ],
+)
+def test_stdio_names_a_list_param_that_is_not_a_list(monkeypatch, capsys, method, params, name):
+    """A string must not be read one character at a time as if it were a list."""
+    replies = _run_stdio(
+        monkeypatch,
+        capsys,
+        f'{{"jsonrpc": "2.0", "id": 7, "method": "{method}", "params": {params}}}',
+    )
+
+    assert replies[0]["error"]["code"] == -32602
+    assert f"{name} must be a list" in replies[0]["error"]["message"]
+
+
+def test_stdio_rejects_a_defect_that_is_an_object(monkeypatch, capsys):
+    replies = _run_stdio(
+        monkeypatch,
+        capsys,
+        '{"jsonrpc": "2.0", "id": 8, "method": "route_dual_rail_waveguides",'
+        ' "params": {"defects": [{"x": 1, "y": 2}]}}',
+    )
+
+    assert replies[0]["error"]["code"] == -32602
+    assert "Each defect must be an (x, y) pair" in replies[0]["error"]["message"]

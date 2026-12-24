@@ -23,7 +23,10 @@ from photonic_quantum_router.models import (
     LossModel,
 )
 from photonic_quantum_router.reck import reck_decompose
-from photonic_quantum_router.topological_router import TopologicalWaveguideRouter
+from photonic_quantum_router.topological_router import (
+    TopologicalWaveguideRouter,
+    _check_defect,
+)
 
 NAMED_UNITARIES = ("hadamard", "h", "dft", "fourier", "random", "haar")
 EXPORT_FORMATS = ("json", "ascii", "netlist")
@@ -76,6 +79,13 @@ def _parse_unitary(u_raw: Any, n_modes: int = 4) -> np.ndarray:
     return arr
 
 
+def _check_list(value: Any, name: str) -> list[Any]:
+    """Return ``value`` as a list, raising ``TypeError`` when it is not a JSON array."""
+    if not isinstance(value, (list, tuple)):
+        raise TypeError(f"{name} must be a list, got {value!r}")
+    return list(value)
+
+
 class PhotonicRouterMCPServer:
     """FastMCP stdio server exposing optical circuit compilation, routing, and simulation tools."""
 
@@ -121,7 +131,7 @@ class PhotonicRouterMCPServer:
         """Simulate multi-photon Fock state interference through a unitary optical circuit."""
         u_mat = _parse_unitary(unitary, n_modes=n_modes)
         sim = FockStateSimulator(u_mat)
-        res = sim.simulate(tuple(input_state))
+        res = sim.simulate(tuple(_check_list(input_state, "input_state")))
         return res.model_dump()
 
     def route_dual_rail_waveguides(
@@ -133,11 +143,12 @@ class PhotonicRouterMCPServer:
     ) -> dict[str, Any]:
         """Topologically route dual-rail photonic paths through a 2D mesh avoiding defects."""
         qubits = []
-        for idx, modes in enumerate(qubit_modes):
+        for idx, modes in enumerate(_check_list(qubit_modes, "qubit_modes")):
             if not isinstance(modes, (list, tuple)) or len(modes) != 2:
                 raise ValueError(f"Each qubit needs a [mode_0, mode_1] pair, got {modes!r}")
             qubits.append(DualRailQubit(qubit_id=f"q{idx}", mode_0=modes[0], mode_1=modes[1]))
-        defect_tuples = {tuple(d) if isinstance(d, list) else d for d in (defects or [])}
+        defect_list = [] if defects is None else _check_list(defects, "defects")
+        defect_tuples = {_check_defect(d) for d in defect_list}
         router = TopologicalWaveguideRouter(
             grid_width=grid_width,
             grid_height=grid_height,
