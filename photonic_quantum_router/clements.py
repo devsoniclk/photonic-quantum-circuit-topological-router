@@ -51,7 +51,8 @@ def clements_decompose(u: np.ndarray, atol: float = 1e-11) -> ClementsDecomposit
         Decomposition parameters including physical MZI configurations, terminal phases,
         reconstruction error, and fidelity.
     """
-    local_u = check_unitary(u, atol)
+    u = check_unitary(u, atol)
+    local_u = u.copy()
     n_size = local_u.shape[0]
 
     ti_list = []

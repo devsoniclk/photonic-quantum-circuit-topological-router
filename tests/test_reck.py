@@ -99,3 +99,11 @@ def test_reck_reconstruction_error_is_the_frobenius_norm():
     assert res.reconstruction_error == pytest.approx(
         np.linalg.norm(u - _rebuild(res, 6)), rel=1e-9, abs=0.0
     )
+
+
+def test_reck_accepts_a_nested_list():
+    """A plain nested list passes the unitarity check, so it must decompose too."""
+    res = reck_decompose([[0.0, 1.0], [1.0, 0.0]])
+    assert res.num_mzis == 1
+    assert res.reconstruction_error < 1e-12
+    assert res.unitary_fidelity == pytest.approx(1.0)
