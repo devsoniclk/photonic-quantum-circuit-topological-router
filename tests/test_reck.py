@@ -52,3 +52,39 @@ def test_reck_non_unitary_raises():
 def test_reck_rejects_malformed_matrices(bad):
     with pytest.raises(ValueError, match="Input matrix"):
         reck_decompose(bad)
+
+
+def _rebuild(res, n_modes: int) -> np.ndarray:
+    from photonic_quantum_router.interferometer import MachZehnderInterferometer
+
+    rebuilt = np.eye(n_modes, dtype=complex)
+    for mzi in res.mzis:
+        rebuilt = (
+            MachZehnderInterferometer.clements_t_matrix(mzi.m, mzi.n, mzi.theta, mzi.phi, n_modes)
+            @ rebuilt
+        )
+    return np.diag(np.exp(1j * np.array(res.diagonal_phases))) @ rebuilt
+
+
+@pytest.mark.parametrize("n_modes", [2, 3, 4, 5, 6])
+def test_reck_mzi_list_rebuilds_the_unitary(n_modes: int):
+    """Applying the returned MZIs in order, then the terminal phases, must give U back."""
+    u = random_unitary(n_modes)
+    res = reck_decompose(u)
+
+    assert np.max(np.abs(_rebuild(res, n_modes) - u)) < 1e-10
+    # The triangular mesh fills exactly 2N - 3 columns.
+    assert sorted({mzi.layer for mzi in res.mzis}) == list(range(res.optical_depth))
+
+
+@pytest.mark.parametrize(
+    "u",
+    [
+        np.eye(4, dtype=complex),
+        np.eye(4, dtype=complex)[[3, 0, 2, 1]],
+        np.diag(np.exp(1j * np.array([0.3, -1.2, 2.0]))),
+    ],
+)
+def test_reck_rebuilds_permutations_and_phases(u):
+    res = reck_decompose(u)
+    assert np.max(np.abs(_rebuild(res, u.shape[0]) - u)) < 1e-10
