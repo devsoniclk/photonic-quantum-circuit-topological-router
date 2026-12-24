@@ -65,3 +65,10 @@ def test_cli_analyze_loss():
     )
     assert result.exit_code == 0
     assert "Hardware Tolerance Analysis" in result.output
+
+
+def test_cli_route_reports_qubits_that_do_not_fit():
+    runner = CliRunner()
+    result = runner.invoke(cli, ["route", "--qubits", "4", "--width", "10", "--height", "6"])
+    assert result.exit_code == 2
+    assert "outside the grid rows" in result.output
