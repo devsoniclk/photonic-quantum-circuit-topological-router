@@ -16,7 +16,9 @@ jobs:
       - name: Security Check
         # `uv pip install` needs a virtual environment to install into; without
         # one it exits 2 before the audit runs, which is what kept this job red.
+        # `uv run` first syncs the locked dependencies into that venv, so
+        # pip-audit checks them, and a reported vulnerability fails the job.
         run: |
           uv venv
           uv pip install pip-audit
-          uv run pip-audit || true
+          uv run pip-audit
