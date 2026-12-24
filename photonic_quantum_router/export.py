@@ -74,25 +74,32 @@ def export_pic_netlist(
         f"# Modes: {decomposition.num_modes} | MZIs: {decomposition.num_mzis}",
         f"# Horizontal Pitch: {pitch_x_um} um | Vertical Pitch: {pitch_y_um} um",
         "",
-        ".SUBCKT UNIVERSAL_INTERFEROMETER",
     ]
+    n_modes = decomposition.num_modes
+    ports = [f"in_{i}" for i in range(n_modes)] + [f"out_{i}" for i in range(n_modes)]
+    netlist_lines.append(" ".join([".SUBCKT UNIVERSAL_INTERFEROMETER", *ports]))
 
+    # Each mode is one waveguide: the net leaving an MZI is the net entering the next
+    # MZI on that mode, so the cells chain from in_i through to out_i.
+    current_net = [f"in_{i}" for i in range(n_modes)]
     for idx, mzi in enumerate(decomposition.mzis):
         pos_x = (mzi.layer + 1) * pitch_x_um
         pos_y = mzi.m * pitch_y_um
+        out_m, out_n = f"n_{mzi.m}_l{mzi.layer + 1}", f"n_{mzi.n}_l{mzi.layer + 1}"
         line = (
-            f"XMZI_{idx:03d} in_{mzi.m}_l{mzi.layer} in_{mzi.n}_l{mzi.layer} "
-            f"out_{mzi.m}_l{mzi.layer + 1} out_{mzi.n}_l{mzi.layer + 1} "
+            f"XMZI_{idx:03d} {current_net[mzi.m]} {current_net[mzi.n]} {out_m} {out_n} "
             f"MZI_CELL X={pos_x:.1f} Y={pos_y:.1f} "
             f"THETA={mzi.theta:.5f} PHI={mzi.phi:.5f}"
         )
         netlist_lines.append(line)
+        current_net[mzi.m], current_net[mzi.n] = out_m, out_n
 
     for i, phi in enumerate(decomposition.diagonal_phases):
         pos_x = (decomposition.optical_depth + 1) * pitch_x_um
         pos_y = i * pitch_y_um
         netlist_lines.append(
-            f"XPS_{i:02d} in_{i}_end out_{i} PHASE_SHIFTER_CELL X={pos_x:.1f} Y={pos_y:.1f} PHI={phi:.5f}"
+            f"XPS_{i:02d} {current_net[i]} out_{i} PHASE_SHIFTER_CELL "
+            f"X={pos_x:.1f} Y={pos_y:.1f} PHI={phi:.5f}"
         )
 
     netlist_lines.append(".ENDS UNIVERSAL_INTERFEROMETER")
