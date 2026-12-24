@@ -91,3 +91,9 @@ def test_simulator_rejects_non_square_circuits():
 def test_hom_dip_needs_at_least_one_phase_point(points):
     with pytest.raises(ValueError, match="at least one phase point"):
         simulate_hom_dip(phase_points=points)
+
+
+@pytest.mark.parametrize("points", ["30", 2.5, True])
+def test_hom_dip_rejects_phase_point_counts_that_are_not_integers(points):
+    with pytest.raises(TypeError, match="phase_points must be an integer"):
+        simulate_hom_dip(phase_points=points)
