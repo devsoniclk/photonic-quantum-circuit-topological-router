@@ -26,6 +26,7 @@ from photonic_quantum_router.reck import reck_decompose
 from photonic_quantum_router.topological_router import TopologicalWaveguideRouter
 
 NAMED_UNITARIES = ("hadamard", "h", "dft", "fourier", "random", "haar")
+EXPORT_FORMATS = ("json", "ascii", "netlist")
 
 
 def _parse_unitary(u_raw: Any, n_modes: int = 4) -> np.ndarray:
@@ -88,6 +89,11 @@ class PhotonicRouterMCPServer:
         n_modes: int = 4,
     ) -> dict[str, Any]:
         """Compile a unitary matrix into a physical Clements or Reck interferometer mesh."""
+        mesh_names = [mesh.value for mesh in CircuitMeshType]
+        if mesh_type not in mesh_names:
+            raise ValueError(
+                f"Unknown mesh_type {mesh_type!r}: expected one of {', '.join(mesh_names)}"
+            )
         u_mat = _parse_unitary(unitary, n_modes=n_modes)
 
         if mesh_type == CircuitMeshType.RECK_TRIANGULAR:
@@ -168,6 +174,11 @@ class PhotonicRouterMCPServer:
         export_format: str = "json",
     ) -> dict[str, Any]:
         """Export compiled optical circuit to JSON, ASCII diagram, or PIC netlist."""
+        if export_format not in EXPORT_FORMATS:
+            raise ValueError(
+                f"Unknown export_format {export_format!r}: "
+                f"expected one of {', '.join(EXPORT_FORMATS)}"
+            )
         u_mat = _parse_unitary(unitary, n_modes=n_modes)
         decomp = clements_decompose(u_mat)
 

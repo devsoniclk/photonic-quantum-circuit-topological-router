@@ -160,3 +160,21 @@ def test_stdio_does_not_answer_notifications(monkeypatch, capsys):
     assert [r["id"] for r in replies] == [4, None]
     assert "result" in replies[0]
     assert replies[1]["error"]["code"] == -32601
+
+
+def test_stdio_rejects_unknown_mesh_types_and_export_formats(monkeypatch, capsys):
+    """An unknown choice must not silently fall back to a Clements mesh or JSON export."""
+    replies = _run_stdio(
+        monkeypatch,
+        capsys,
+        '{"jsonrpc": "2.0", "id": 1, "method": "decompose_unitary",'
+        ' "params": {"unitary": "dft", "n_modes": 3, "mesh_type": "reck"}}',
+        '{"jsonrpc": "2.0", "id": 2, "method": "export_circuit",'
+        ' "params": {"unitary": "dft", "n_modes": 3, "export_format": "qasm"}}',
+    )
+
+    assert [r.get("error", {}).get("code") for r in replies] == [-32602, -32602]
+    assert "Unknown mesh_type 'reck'" in replies[0]["error"]["message"]
+    assert "reck_triangular" in replies[0]["error"]["message"]
+    assert "Unknown export_format 'qasm'" in replies[1]["error"]["message"]
+    assert "netlist" in replies[1]["error"]["message"]
