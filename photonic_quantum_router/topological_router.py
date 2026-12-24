@@ -261,12 +261,16 @@ class TopologicalWaveguideRouter:
         hom_indistinguishability = float(
             np.exp(-((max_skew_ps / self.photon_coherence_time_ps) ** 2))
         )
+        # A defect outside the lattice never sat in a waveguide's way, so it is not counted.
+        on_grid_defects = sum(
+            1 for x, y in self.defects if 0 <= x < self.width and 0 <= y < self.height
+        )
 
         return RoutingResult(
             success=all_routed,
             paths=waveguide_paths,
             max_delay_skew_ps=round(max_skew_ps, 4),
             hom_indistinguishability=round(hom_indistinguishability, 4),
-            bypassed_defects_count=len(self.defects),
+            bypassed_defects_count=on_grid_defects,
             routed_qubits_count=len(qubits),
         )

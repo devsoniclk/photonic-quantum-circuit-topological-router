@@ -128,3 +128,14 @@ def test_router_rejects_columns_outside_the_grid():
 def test_router_rejects_invalid_construction(kwargs):
     with pytest.raises(ValueError):
         TopologicalWaveguideRouter(**kwargs)
+
+
+def test_bypassed_defects_count_ignores_defects_off_the_grid():
+    router = TopologicalWaveguideRouter(
+        grid_width=10, grid_height=6, defects={(4, 1), (50, 50), (-1, 2), (3, 6)}
+    )
+    qubits = [DualRailQubit(qubit_id="q0", mode_0=0, mode_1=1)]
+    res = router.route_dual_rail_qubits(qubits, start_x=0, goal_x=9)
+
+    assert res.success is True
+    assert res.bypassed_defects_count == 1
