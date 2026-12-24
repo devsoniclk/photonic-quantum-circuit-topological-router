@@ -83,3 +83,22 @@ def test_clements_mzi_list_rebuilds_the_unitary(n_modes: int):
 def test_clements_rejects_malformed_matrices(bad):
     with pytest.raises(ValueError, match="Input matrix"):
         clements_decompose(bad)
+
+
+def test_clements_reconstruction_error_is_the_frobenius_norm():
+    """The reported error is ||U - U_rec||_F over the rebuilt mesh, as documented."""
+    from photonic_quantum_router.interferometer import MachZehnderInterferometer
+
+    np.random.seed(7)
+    u = random_unitary(6)
+    res = clements_decompose(u)
+
+    rebuilt = np.eye(6, dtype=complex)
+    for mzi in res.mzis:
+        rebuilt = (
+            MachZehnderInterferometer.clements_t_matrix(mzi.m, mzi.n, mzi.theta, mzi.phi, 6)
+            @ rebuilt
+        )
+    rebuilt = np.diag(np.exp(1j * np.array(res.diagonal_phases))) @ rebuilt
+
+    assert res.reconstruction_error == pytest.approx(np.linalg.norm(u - rebuilt), rel=1e-9, abs=0.0)

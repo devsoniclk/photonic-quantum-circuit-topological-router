@@ -25,7 +25,7 @@ def benchmark_clements():
         elapsed_ms = (time.perf_counter() - start) * 1000.0
         print(
             f"Modes: {n:2d} | MZIs: {res.num_mzis:4d} | Depth: {res.optical_depth:2d} | "
-            f"Time: {elapsed_ms:8.2f} ms | Max Error: {res.reconstruction_error:.2e}"
+            f"Time: {elapsed_ms:8.2f} ms | Reconstruction Error: {res.reconstruction_error:.2e}"
         )
 
 
