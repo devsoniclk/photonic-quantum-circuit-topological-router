@@ -54,3 +54,14 @@ def test_tolerance_analysis_needs_at_least_one_sample(samples):
     analyzer = CircuitLossAnalyzer()
     with pytest.raises(ValueError, match="at least one Monte Carlo sample"):
         analyzer.analyze_tolerance_and_fidelity(np.eye(2, dtype=complex), num_mc_samples=samples)
+
+
+def test_tolerance_analysis_accepts_a_nested_list():
+    """clements_decompose takes a nested list, so the analysis built on it must too."""
+    h = [[2**-0.5, 2**-0.5], [2**-0.5, -(2**-0.5)]]
+    analyzer = CircuitLossAnalyzer(loss_model=LossModel(phase_jitter_std_rad=0.0))
+    res = analyzer.analyze_tolerance_and_fidelity(h, num_mc_samples=3)
+
+    assert res.num_samples == 3
+    assert res.ideal_fidelity == pytest.approx(1.0)
+    assert 0.0 <= res.mean_fidelity <= 1.0
