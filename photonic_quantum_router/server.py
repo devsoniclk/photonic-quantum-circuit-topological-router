@@ -192,6 +192,8 @@ def _dispatch(server: PhotonicRouterMCPServer, method: Any, params: dict[str, An
             params.get("unitary", "dft"),
             n_modes=params.get("n_modes", 4),
             mc_samples=params.get("mc_samples", 30),
+            mzi_loss_db=params.get("mzi_loss_db", 0.25),
+            prop_loss_db_per_cm=params.get("prop_loss_db_per_cm", 1.5),
         )
     if method == "export_circuit":
         return server.export_circuit(

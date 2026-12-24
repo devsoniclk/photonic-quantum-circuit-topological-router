@@ -100,3 +100,16 @@ def test_stdio_errors_are_json_rpc_error_objects_with_the_request_id(monkeypatch
     assert "result" not in replies[0]
     assert "not unitary" in replies[1]["error"]["message"]
     assert replies[4]["result"]["hom_visibility"] >= 0.9
+
+
+def test_stdio_analyze_loss_uses_the_requested_loss_figures(monkeypatch, capsys):
+    replies = _run_stdio(
+        monkeypatch,
+        capsys,
+        '{"jsonrpc": "2.0", "id": 1, "method": "analyze_circuit_loss", "params":'
+        ' {"unitary": "dft", "n_modes": 4, "mc_samples": 2,'
+        ' "mzi_loss_db": 3.0, "prop_loss_db_per_cm": 0.0}}',
+    )
+
+    # Four mesh columns of 3 dB MZIs and no propagation loss.
+    assert replies[0]["result"]["total_insertion_loss_db"] == 12.0
