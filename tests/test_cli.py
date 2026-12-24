@@ -1,5 +1,6 @@
 """Tests for Click/Rich CLI commands."""
 
+import pytest
 from click.testing import CliRunner
 
 from photonic_quantum_router.cli import cli
@@ -72,3 +73,14 @@ def test_cli_route_reports_qubits_that_do_not_fit():
     result = runner.invoke(cli, ["route", "--qubits", "4", "--width", "10", "--height", "6"])
     assert result.exit_code == 2
     assert "outside the grid rows" in result.output
+
+
+@pytest.mark.parametrize("photons", ["1,-1", "1,x", "1"])
+def test_cli_simulate_fock_rejects_invalid_input_photons(photons):
+    runner = CliRunner()
+    result = runner.invoke(
+        cli, ["simulate-fock", "--matrix", "hadamard", "--modes", "2", "--input-photons", photons]
+    )
+    assert result.exit_code == 2
+    assert "--input-photons" in result.output
+    assert "|0,0>" not in result.output

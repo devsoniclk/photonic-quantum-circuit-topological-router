@@ -46,7 +46,26 @@ class FockStateSimulator:
 
     def __init__(self, unitary_matrix: np.ndarray):
         self.u = np.array(unitary_matrix, dtype=np.complex128)
+        if self.u.ndim != 2 or self.u.shape[0] != self.u.shape[1] or self.u.shape[0] == 0:
+            raise ValueError(
+                f"Circuit matrix must be a non-empty square matrix, got shape {self.u.shape}"
+            )
         self.num_modes = self.u.shape[0]
+
+    def _check_state(self, state: tuple[int, ...], label: str) -> tuple[int, ...]:
+        """Return ``state`` as plain ints after checking it is a valid Fock occupation."""
+        if len(state) != self.num_modes:
+            raise ValueError(
+                f"{label} state mode count {len(state)} != circuit modes {self.num_modes}"
+            )
+        counts = []
+        for count in state:
+            if isinstance(count, (bool, np.bool_)) or not isinstance(count, (int, np.integer)):
+                raise TypeError(f"{label} state photon counts must be integers, got {state}")
+            if count < 0:
+                raise ValueError(f"{label} state photon counts must not be negative, got {state}")
+            counts.append(int(count))
+        return tuple(counts)
 
     def _generate_fock_basis(self, num_photons: int) -> list[tuple[int, ...]]:
         """Generate all Fock state occupation number configurations for fixed photon count."""
@@ -65,6 +84,8 @@ class FockStateSimulator:
 
         <m | U | n> = Perm(U_{st}) / sqrt(prod(n_i!) * prod(m_j!))
         """
+        input_state = self._check_state(input_state, "Input")
+        output_state = self._check_state(output_state, "Output")
         if sum(input_state) != sum(output_state):
             return 0.0 + 0.0j
 
@@ -95,11 +116,7 @@ class FockStateSimulator:
 
     def simulate(self, input_state: tuple[int, ...]) -> FockStateSimulationResult:
         """Simulate photon distribution probabilities over all output Fock states."""
-        if len(input_state) != self.num_modes:
-            raise ValueError(
-                f"Input state mode count {len(input_state)} != circuit modes {self.num_modes}"
-            )
-
+        input_state = self._check_state(input_state, "Input")
         num_photons = sum(input_state)
         basis = self._generate_fock_basis(num_photons)
         probs: dict[str, float] = {}

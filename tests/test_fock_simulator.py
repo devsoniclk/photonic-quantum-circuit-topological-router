@@ -60,3 +60,28 @@ def test_dimension_mismatch_raises():
     sim = FockStateSimulator(u)
     with pytest.raises(ValueError, match="Input state mode count"):
         sim.simulate((1, 0, 0))
+
+
+@pytest.mark.parametrize("state", [(1, -1), (2, -1), (1,)])
+def test_simulate_rejects_invalid_fock_states(state):
+    bs = (1.0 / np.sqrt(2.0)) * np.array([[1.0, 1.0], [1.0, -1.0]], dtype=complex)
+    with pytest.raises(ValueError, match="state"):
+        FockStateSimulator(bs).simulate(state)
+
+
+@pytest.mark.parametrize("state", [(1.5, 0.5), (1.0, 1.0), (True, False)])
+def test_simulate_rejects_non_integer_photon_counts(state):
+    bs = (1.0 / np.sqrt(2.0)) * np.array([[1.0, 1.0], [1.0, -1.0]], dtype=complex)
+    with pytest.raises(TypeError, match="must be integers"):
+        FockStateSimulator(bs).simulate(state)
+
+
+def test_transition_amplitude_rejects_negative_output_counts():
+    bs = (1.0 / np.sqrt(2.0)) * np.array([[1.0, 1.0], [1.0, -1.0]], dtype=complex)
+    with pytest.raises(ValueError, match="must not be negative"):
+        FockStateSimulator(bs).transition_amplitude((1, 1), (3, -1))
+
+
+def test_simulator_rejects_non_square_circuits():
+    with pytest.raises(ValueError, match="square"):
+        FockStateSimulator(np.ones((2, 3), dtype=complex))
