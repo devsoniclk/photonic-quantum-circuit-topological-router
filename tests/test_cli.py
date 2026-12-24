@@ -99,3 +99,16 @@ def test_cli_reports_bad_matrix_choices_as_usage_errors(command, args, message):
     result = CliRunner().invoke(cli, [command, *args])
     assert result.exit_code == 2
     assert message in result.output
+
+
+@pytest.mark.parametrize("defects", ["5,2;7 3", "5,2;x,4", "1,2,3"])
+def test_cli_route_rejects_malformed_defects(defects):
+    result = CliRunner().invoke(cli, ["route", "--defects", defects])
+    assert result.exit_code == 2
+    assert "--defects" in result.output
+
+
+def test_cli_route_accepts_a_trailing_semicolon_and_no_defects():
+    for defects in ["5,2;", ""]:
+        result = CliRunner().invoke(cli, ["route", "--defects", defects])
+        assert result.exit_code == 0, result.output

@@ -127,9 +127,18 @@ def route(qubits: int, width: int, height: int, defects: str):
     defect_list = []
     if defects.strip():
         for pair in defects.split(";"):
+            if not pair.strip():
+                continue
             parts = pair.split(",")
-            if len(parts) == 2:
+            try:
+                if len(parts) != 2:
+                    raise ValueError
                 defect_list.append((int(parts[0].strip()), int(parts[1].strip())))
+            except ValueError:
+                raise click.BadParameter(
+                    f"expected x,y integer pairs separated by ';', got {pair.strip()!r}",
+                    param_hint="--defects",
+                ) from None
 
     qubit_list = [
         DualRailQubit(qubit_id=f"q{i}", mode_0=2 * i, mode_1=2 * i + 1) for i in range(qubits)
