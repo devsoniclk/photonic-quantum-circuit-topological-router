@@ -41,7 +41,8 @@ def reck_decompose(u: np.ndarray, atol: float = 1e-11) -> ReckDecompositionResul
         Decomposition parameters including triangular MZI configurations, terminal phases,
         reconstruction error, and fidelity.
     """
-    local_u = check_unitary(u, atol)
+    u = check_unitary(u, atol)
+    local_u = u.copy()
     n_size = local_u.shape[0]
 
     ops: list[tuple[int, int, float, float]] = []
