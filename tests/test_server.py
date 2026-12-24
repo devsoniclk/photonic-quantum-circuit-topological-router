@@ -1,5 +1,7 @@
 """Tests for FastMCP stdio server tools."""
 
+import pytest
+
 from photonic_quantum_router.server import PhotonicRouterMCPServer
 
 
@@ -178,3 +180,25 @@ def test_stdio_rejects_unknown_mesh_types_and_export_formats(monkeypatch, capsys
     assert "reck_triangular" in replies[0]["error"]["message"]
     assert "Unknown export_format 'qasm'" in replies[1]["error"]["message"]
     assert "netlist" in replies[1]["error"]["message"]
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        '{"defects": [[1.5, 0]]}',
+        '{"defects": [[3, 0, 9]]}',
+        '{"defects": [[true, 0]]}',
+        '{"qubit_modes": [[0, 1, 2]]}',
+    ],
+)
+def test_stdio_rejects_malformed_route_entries(monkeypatch, capsys, params):
+    """A defect or qubit entry that is not an integer pair must not be dropped or truncated."""
+    replies = _run_stdio(
+        monkeypatch,
+        capsys,
+        '{"jsonrpc": "2.0", "id": 4, "method": "route_dual_rail_waveguides",'
+        f' "params": {params}}}',
+    )
+
+    assert replies[0]["id"] == 4
+    assert replies[0]["error"]["code"] == -32602

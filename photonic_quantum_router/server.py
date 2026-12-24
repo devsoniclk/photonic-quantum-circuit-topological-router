@@ -132,11 +132,12 @@ class PhotonicRouterMCPServer:
         grid_height: int = 12,
     ) -> dict[str, Any]:
         """Topologically route dual-rail photonic paths through a 2D mesh avoiding defects."""
-        qubits = [
-            DualRailQubit(qubit_id=f"q{idx}", mode_0=modes[0], mode_1=modes[1])
-            for idx, modes in enumerate(qubit_modes)
-        ]
-        defect_tuples = {(d[0], d[1]) for d in (defects or [])}
+        qubits = []
+        for idx, modes in enumerate(qubit_modes):
+            if not isinstance(modes, (list, tuple)) or len(modes) != 2:
+                raise ValueError(f"Each qubit needs a [mode_0, mode_1] pair, got {modes!r}")
+            qubits.append(DualRailQubit(qubit_id=f"q{idx}", mode_0=modes[0], mode_1=modes[1]))
+        defect_tuples = {tuple(d) if isinstance(d, list) else d for d in (defects or [])}
         router = TopologicalWaveguideRouter(
             grid_width=grid_width,
             grid_height=grid_height,
