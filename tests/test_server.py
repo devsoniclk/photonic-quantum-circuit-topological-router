@@ -142,3 +142,21 @@ def test_stdio_names_the_known_unitaries_for_an_unknown_one(monkeypatch, capsys)
     message = replies[0]["error"]["message"]
     assert "Unknown unitary 'hadamrd'" in message
     assert "hadamard" in message and "dft" in message
+
+
+def test_stdio_does_not_answer_notifications(monkeypatch, capsys):
+    """JSON-RPC 2.0: a request without an id is a notification and gets no reply."""
+    replies = _run_stdio(
+        monkeypatch,
+        capsys,
+        '{"jsonrpc": "2.0", "method": "simulate_hom_interference", "params": {"phase_points": 3}}',
+        '{"jsonrpc": "2.0", "method": "no_such_tool"}',
+        '{"jsonrpc": "2.0", "method": "decompose_unitary", "params": [1, 2]}',
+        '{"jsonrpc": "2.0", "id": 4, "method": "simulate_hom_interference",'
+        ' "params": {"phase_points": 3}}',
+        '{"jsonrpc": "2.0", "id": null, "method": "no_such_tool"}',
+    )
+
+    assert [r["id"] for r in replies] == [4, None]
+    assert "result" in replies[0]
+    assert replies[1]["error"]["code"] == -32601

@@ -228,12 +228,14 @@ def _error(req_id: Any, code: int, message: str) -> dict[str, Any]:
     return {"jsonrpc": "2.0", "id": req_id, "error": {"code": code, "message": message}}
 
 
-def handle_request_line(server: PhotonicRouterMCPServer, line: str) -> dict[str, Any]:
+def handle_request_line(server: PhotonicRouterMCPServer, line: str) -> dict[str, Any] | None:
     """Answer one JSON-RPC 2.0 request line with a result or a JSON-RPC error object.
 
     Errors carry the request ``id`` so a client can match them to its call, and use the
     standard codes: -32700 parse error, -32600 invalid request, -32601 unknown method,
     -32602 invalid params (including a rejected matrix or grid) and -32603 internal error.
+    A request object without an ``id`` member is a notification: it is run, but the server
+    must not reply to it, so ``None`` is returned whether it succeeded or failed.
     """
     try:
         req = json.loads(line)
@@ -242,6 +244,12 @@ def handle_request_line(server: PhotonicRouterMCPServer, line: str) -> dict[str,
     if not isinstance(req, dict):
         return _error(None, -32600, "Invalid Request: expected a JSON object")
 
+    reply = _answer(server, req)
+    return reply if "id" in req else None
+
+
+def _answer(server: PhotonicRouterMCPServer, req: dict[str, Any]) -> dict[str, Any]:
+    """Run one parsed request object and build its result or error reply."""
     req_id = req.get("id")
     params = req.get("params")
     if params is None:
@@ -267,8 +275,10 @@ def run_stdio_server():
         line = line.strip()
         if not line:
             continue
-        out = json.dumps(handle_request_line(server, line))
-        sys.stdout.write(out + "\n")
+        reply = handle_request_line(server, line)
+        if reply is None:
+            continue
+        sys.stdout.write(json.dumps(reply) + "\n")
         sys.stdout.flush()
 
 
