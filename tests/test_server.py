@@ -217,3 +217,21 @@ def test_stdio_names_a_grid_size_that_is_not_an_integer(monkeypatch, capsys, siz
 
     assert replies[0]["error"]["code"] == -32602
     assert "must be an integer" in replies[0]["error"]["message"]
+
+
+@pytest.mark.parametrize(
+    "method, params",
+    [
+        ("simulate_hom_interference", '{"phase_points": "30"}'),
+        ("analyze_circuit_loss", '{"unitary": "hadamard", "n_modes": 2, "mc_samples": "3"}'),
+    ],
+)
+def test_stdio_names_a_sample_count_that_is_not_an_integer(monkeypatch, capsys, method, params):
+    replies = _run_stdio(
+        monkeypatch,
+        capsys,
+        f'{{"jsonrpc": "2.0", "id": 6, "method": "{method}", "params": {params}}}',
+    )
+
+    assert replies[0]["error"]["code"] == -32602
+    assert "must be an integer" in replies[0]["error"]["message"]

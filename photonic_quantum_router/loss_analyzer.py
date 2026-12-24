@@ -33,6 +33,10 @@ class CircuitLossAnalyzer:
         num_mc_samples: int = 50,
     ) -> ToleranceAnalysisResult:
         """Monte Carlo analysis of circuit fidelity and HOM visibility under stochastic hardware errors."""
+        if isinstance(num_mc_samples, (bool, np.bool_)) or not isinstance(
+            num_mc_samples, (int, np.integer)
+        ):
+            raise TypeError(f"num_mc_samples must be an integer, got {num_mc_samples!r}")
         if num_mc_samples < 1:
             raise ValueError(
                 f"Tolerance analysis needs at least one Monte Carlo sample, got {num_mc_samples}"

@@ -65,3 +65,10 @@ def test_tolerance_analysis_accepts_a_nested_list():
     assert res.num_samples == 3
     assert res.ideal_fidelity == pytest.approx(1.0)
     assert 0.0 <= res.mean_fidelity <= 1.0
+
+
+@pytest.mark.parametrize("samples", ["3", 2.5, True])
+def test_tolerance_analysis_rejects_sample_counts_that_are_not_integers(samples):
+    analyzer = CircuitLossAnalyzer()
+    with pytest.raises(TypeError, match="num_mc_samples must be an integer"):
+        analyzer.analyze_tolerance_and_fidelity(np.eye(2, dtype=complex), num_mc_samples=samples)
